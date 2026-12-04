@@ -1,0 +1,18 @@
+# Secrets: credentials come from environment variables or .env, never the repo
+.env
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Containerlab runtime state (created by `containerlab deploy`)
+lab/clab-*/
+lab/.*.clab.yml.bak
+
+# Generated output
+output/
