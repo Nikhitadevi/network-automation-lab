@@ -9,13 +9,20 @@ Python and Ansible from a single YAML source of truth.
 
 ```mermaid
 graph LR
-  h1[h1<br/>192.168.1.10] --- |eth3 192.168.1.1| r1
-  r1[r1<br/>lo 10.255.0.1] --- |10.0.12.0/30| r2[r2<br/>lo 10.255.0.2]
-  r2 --- |10.0.23.0/30| r3[r3<br/>lo 10.255.0.3]
-  r3 --- |10.0.34.0/30| r4[r4<br/>lo 10.255.0.4]
-  r4 --- |10.0.14.0/30| r1
-  r3 --- |eth3 192.168.2.1| h2[h2<br/>192.168.2.10]
+  h1[h1<br/>192.168.1.10] --- |192.168.1.0/24| r1
+  subgraph AS65001 [AS 65001: OSPF area 0 + iBGP]
+    r1[r1<br/>lo 10.255.0.1] --- |10.0.12.0/30 OSPF| r2[r2<br/>lo 10.255.0.2]
+  end
+  subgraph AS65002 [AS 65002: OSPF area 0 + iBGP]
+    r3[r3<br/>lo 10.255.0.3] --- |10.0.34.0/30 OSPF| r4[r4<br/>lo 10.255.0.4]
+  end
+  r2 ===|10.0.23.0/30 eBGP| r3
+  r4 ===|10.0.14.0/30 eBGP| r1
+  r3 --- |192.168.2.0/24| h2[h2<br/>192.168.2.10]
 ```
+
+Step 2 started as a single OSPF area across the ring; step 7 split it into
+two autonomous systems joined by eBGP.
 
 | Node | Mgmt IP | Image |
 |---|---|---|
@@ -37,7 +44,8 @@ make venv                   # Python venv + requirements
 make lab-up                 # build router image + deploy (routers boot with hostname only)
 make diff                   # what a push would change
 make push                   # configure every router from inventory/desired_state.yml, then verify
-make verify                 # OSPF neighbours Full + expected routes installed
+make push-replace           # same, but also remove config that isn't in the YAML
+make verify                 # OSPF adjacencies/routes + BGP sessions/prefixes/routes
 make backup                 # running configs -> backups/<UTC timestamp>/, committed to git
 make backup-diff            # diff the last two backups
 make compliance             # policy rules (inventory/compliance_rules.yml) + drift from desired state
@@ -57,3 +65,4 @@ make lab-down
 | 4. Verification | [docs/step4-verify.md](docs/step4-verify.md) |
 | 5. Backups | [docs/step5-backup.md](docs/step5-backup.md) |
 | 6. Compliance, drift, rollback | [docs/step6-compliance.md](docs/step6-compliance.md) |
+| 7. BGP between two ASes | [docs/step7-bgp.md](docs/step7-bgp.md) |

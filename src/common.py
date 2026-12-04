@@ -69,7 +69,72 @@ def load_desired_state(path: Path = INVENTORY_DIR / "desired_state.yml") -> dict
     seen_ips: dict[str, str] = {}
     for name, router in routers.items():
         _validate_router(name, router, path.name, seen_ips)
+    for name, router in routers.items():
+        if router.get("bgp"):
+            _validate_bgp(name, router, routers, path.name)
+    _apply_as_networks(data.get("autonomous_systems") or {}, routers, path.name)
     return routers
+
+
+def _apply_as_networks(systems: dict, routers: dict, filename: str) -> None:
+    """Validate autonomous_systems.<asn>.networks and copy them into each router's bgp section."""
+    for asn, settings in systems.items():
+        members = [r for r in routers.values() if (r.get("bgp") or {}).get("asn") == asn]
+        if not members:
+            raise InventoryError(f"{filename}: autonomous_systems.{asn}: no router uses this AS")
+        attached = set().union(*(router_networks(r) for r in members))
+        networks = []
+        for net in (settings or {}).get("networks") or []:
+            try:
+                prefix = str(ipaddress.ip_network(net))
+            except ValueError:
+                raise InventoryError(f"{filename}: autonomous_systems.{asn}: '{net}' is not a valid prefix") from None
+            if prefix not in attached:
+                # Originated by every router in the AS, so it must exist inside the AS.
+                raise InventoryError(f"{filename}: autonomous_systems.{asn}: {prefix} is not attached to any router in AS {asn}")
+            networks.append(prefix)
+        for router in members:
+            router["bgp"]["networks"] = list(networks)
+
+
+def router_networks(router: dict) -> set[str]:
+    """Every network the router is directly attached to, loopback included."""
+    nets = {str(ipaddress.ip_interface(router["loopback"]).network)}
+    nets |= {str(ipaddress.ip_interface(i["ip"]).network) for i in router["interfaces"].values()}
+    return nets
+
+
+def shared_link(a: dict, b: dict) -> tuple[str, str] | None:
+    """(a's interface, b's IP) on a subnet the two routers share, or None."""
+    for a_if, a_intf in a["interfaces"].items():
+        a_net = ipaddress.ip_interface(a_intf["ip"]).network
+        for b_intf in b["interfaces"].values():
+            b_ip = ipaddress.ip_interface(b_intf["ip"])
+            if b_ip.network == a_net:
+                return a_if, str(b_ip.ip)
+    return None
+
+
+def _validate_bgp(name: str, router: dict, routers: dict, filename: str) -> None:
+    where = f"{filename}: {name}.bgp"
+    bgp = router["bgp"]
+    asn = bgp.get("asn")
+    if not isinstance(asn, int) or not 1 <= asn <= 4294967295:
+        raise InventoryError(f"{where}: asn must be an integer 1-4294967295, got {asn!r}")
+
+    if "networks" in bgp:
+        raise InventoryError(f"{where}: set networks under autonomous_systems.{asn}, not per router")
+
+    for entry in bgp.get("neighbors") or []:
+        peer = (entry or {}).get("peer")
+        other = routers.get(peer)
+        if not other or not other.get("bgp"):
+            raise InventoryError(f"{where}: neighbor '{peer}' is not a router with a bgp section")
+        back = [n.get("peer") for n in other["bgp"].get("neighbors") or []]
+        if name not in back:
+            raise InventoryError(f"{where}: {peer} does not list {name} as a neighbor (sessions need both ends)")
+        if other["bgp"]["asn"] != asn and shared_link(router, other) is None:
+            raise InventoryError(f"{where}: eBGP neighbor {peer} shares no subnet with {name}")
 
 
 def _validate_router(name: str, router: dict, filename: str, seen_ips: dict[str, str]) -> None:

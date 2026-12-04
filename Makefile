@@ -6,7 +6,7 @@ PY := .venv/bin/python
 -include .env
 export
 
-.PHONY: help venv lab-image lab-up lab-down lab-inspect lab-ping generate diff push verify \
+.PHONY: help venv lab-image lab-up lab-down lab-inspect lab-ping generate diff push push-replace verify \
 	backup backup-list backup-diff compliance rollback
 
 help:
@@ -18,7 +18,8 @@ help:
 	@echo "lab-ping     ping every link from inside the lab"
 	@echo "generate     render configs from inventory/ into output/configs/"
 	@echo "diff         show what a push would change (dry run)"
-	@echo "push         push rendered configs, save, then verify (waits up to 60s)"
+	@echo "push         push rendered configs (merge), save, then verify (waits up to 60s)"
+	@echo "push-replace like push, but also remove config not in the desired state"
 	@echo "verify       check OSPF neighbours and routes against the desired state"
 	@echo "backup       save running configs to backups/<timestamp>/ and commit them"
 	@echo "backup-list  list saved backups"
@@ -54,6 +55,10 @@ diff:
 
 push:
 	$(PY) -m src.push
+	$(PY) -m src.verify --wait 60
+
+push-replace:
+	$(PY) -m src.push --replace
 	$(PY) -m src.verify --wait 60
 
 verify:

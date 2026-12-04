@@ -42,6 +42,7 @@ RULE_FIELDS = {
     "block_forbidden": {"block", "pattern"},
     "interfaces_in_inventory": set(),
     "command_output": {"command", "contains"},
+    "ebgp_policy": set(),
 }
 REGEX_FIELDS = ("pattern", "block", "when")
 
@@ -139,7 +140,32 @@ def evaluate_rule(rule: dict, running: str, outputs: dict[str, str], inventory_i
         ok = rule["contains"] in outputs.get(rule["command"], "")
         return RuleResult(rid, ok, "" if ok else f"'{rule['contains']}' not in `{rule['command']}` output")
 
+    if rtype == "ebgp_policy":
+        return _check_ebgp_policy(rid, blocks)
+
     raise ValueError(f"unhandled rule type {rtype}")  # load_rules rejects unknown types
+
+
+def _check_ebgp_policy(rid: str, blocks: dict[str, list[str]]) -> RuleResult:
+    """Every eBGP neighbor (remote-as differs from local AS) has a route-map in and out."""
+    bgp = next((h for h in blocks if h.startswith("router bgp ")), None)
+    if bgp is None:
+        return RuleResult(rid, True, "no BGP configured")
+    local_as = bgp.split()[2]
+    lines = blocks[bgp]
+    ebgp_peers = [
+        m.group(1) for ln in lines
+        if (m := re.fullmatch(r"neighbor (\S+) remote-as (\S+)", ln)) and m.group(2) != local_as
+    ]
+    problems = []
+    for peer in ebgp_peers:
+        absent = [d for d in ("in", "out")
+                  if not any(re.fullmatch(rf"neighbor {re.escape(peer)} route-map \S+ {d}", ln) for ln in lines)]
+        if absent:
+            problems.append(f"{peer} ({'/'.join(absent)})")
+    if problems:
+        return RuleResult(rid, False, "no route-map: " + ", ".join(problems))
+    return RuleResult(rid, True, f"{len(ebgp_peers)} eBGP peers checked")
 
 
 def evaluate_rules(rules: list[dict], running: str, outputs: dict[str, str],
@@ -149,10 +175,11 @@ def evaluate_rules(rules: list[dict], running: str, outputs: dict[str, str],
 
 # ---- per device --------------------------------------------------------------------
 
-def check_device(name: str, device: dict, router: dict, rules: list[dict],
+def check_device(name: str, device: dict, desired: dict[str, dict], rules: list[dict],
                  rollback: bool, transport: str) -> DeviceReport:
     report = DeviceReport(name)
-    candidate = render(name, router)
+    router = desired[name]
+    candidate = render(name, desired)
     inventory_interfaces = set(router["interfaces"]) | {"lo"}
     commands = sorted({r["command"] for r in rules if r["type"] == "command_output"})
     try:
@@ -253,7 +280,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     with ThreadPoolExecutor(max_workers=len(names)) as pool:
-        futures = [pool.submit(check_device, n, devices[n], desired[n], rules, args.rollback, args.transport)
+        futures = [pool.submit(check_device, n, devices[n], desired, rules, args.rollback, args.transport)
                    for n in names]
         reports = [f.result() for f in futures]
 

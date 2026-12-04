@@ -4,6 +4,24 @@ frr defaults traditional
 hostname {{ name }}
 service integrated-vtysh-config
 !
+{% if bgp and bgp.has_ebgp %}
+{#- eBGP policy: announce only this AS's prefixes; never accept them back. #}
+{% for prefix in bgp.own_prefixes %}
+ip prefix-list OWN-PREFIXES seq {{ loop.index * 5 }} permit {{ prefix }}
+{% endfor %}
+!
+route-map EBGP-IN deny 10
+ match ip address prefix-list OWN-PREFIXES
+exit
+!
+route-map EBGP-IN permit 20
+exit
+!
+route-map EBGP-OUT permit 10
+ match ip address prefix-list OWN-PREFIXES
+exit
+!
+{% endif %}
 {% for ifname, intf in interfaces | dictsort %}
 {% set mode = intf.get("ospf") %}
 interface {{ ifname }}
@@ -22,6 +40,33 @@ interface {{ ifname }}
 exit
 !
 {% endfor %}
+{% if bgp %}
+router bgp {{ bgp.asn }}
+ bgp router-id {{ router_id }}
+{% for n in bgp.neighbors %}
+ neighbor {{ n.ip }} remote-as {{ n.remote_as }}
+ neighbor {{ n.ip }} description {{ n.peer }}
+{% if n.ibgp %}
+ neighbor {{ n.ip }} update-source lo
+{% endif %}
+{% endfor %}
+ !
+ address-family ipv4 unicast
+{% for net in bgp.networks %}
+  network {{ net }}
+{% endfor %}
+{% for n in bgp.neighbors %}
+{% if n.ibgp %}
+  neighbor {{ n.ip }} next-hop-self
+{% else %}
+  neighbor {{ n.ip }} route-map EBGP-IN in
+  neighbor {{ n.ip }} route-map EBGP-OUT out
+{% endif %}
+{% endfor %}
+ exit-address-family
+exit
+!
+{% endif %}
 router ospf
  ospf router-id {{ router_id }}
 exit

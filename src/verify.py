@@ -1,12 +1,16 @@
-"""Verify routing state: OSPF neighbours Full and expected routes installed.
+"""Verify routing state against the desired state: OSPF and BGP.
 
 The expected state is derived from inventory/desired_state.yml, so there is
 no second list to keep in sync:
-  - two routers with OSPF interfaces in the same subnet must be Full neighbours
-  - every network another router advertises into OSPF must be installed
+  OSPF  two routers with OSPF interfaces in the same subnet must be Full
+        neighbours; every network advertised into OSPF within a router's OSPF
+        domain (routers joined by OSPF adjacencies) must be installed
+  BGP   every configured session must be Established; every prefix any AS
+        announces must have a best path in the BGP table; prefixes from
+        other ASes must be installed in the routing table as BGP routes
 
 Exits non-zero if any check fails. With --wait N, retries for up to N seconds
-so it can run straight after a push while OSPF converges.
+so it can run straight after a push while the network converges.
 
 Usage: python -m src.verify [--devices r1 r2] [--wait SECONDS] [--transport ssh|docker] [-v]
 """
@@ -21,16 +25,25 @@ import sys
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 
-from src.common import ROOT, InventoryError, load_desired_state, load_devices, setup_logging
+from src.common import ROOT, InventoryError, load_desired_state, load_devices, router_networks, setup_logging
 from src.connect import TRANSPORTS, DeviceError, open_session
+from src.generate import bgp_vars
 
 log = logging.getLogger(__name__)
 
 RESULTS_FILE = ROOT / "output" / "verify.json"
 RETRY_INTERVAL = 5
+
+COMMANDS = {
+    "ospf_neighbors": "show ip ospf neighbor json",
+    "ospf_routes": "show ip route ospf json",
+    "bgp_peers": "show bgp ipv4 unicast summary json",
+    "bgp_table": "show bgp ipv4 unicast json",
+    "bgp_fib": "show ip route bgp json",
+}
 
 
 @dataclass
@@ -41,45 +54,72 @@ class Check:
     detail: str = ""
 
 
+@dataclass
+class Expected:
+    ospf_neighbors: set[tuple[str, str]] = field(default_factory=set)  # (router-id, interface)
+    ospf_routes: set[str] = field(default_factory=set)
+    bgp_peers: dict[str, str] = field(default_factory=dict)            # peer IP -> peer name
+    bgp_prefixes: set[str] = field(default_factory=set)               # must have a best path
+    bgp_fib: set[str] = field(default_factory=set)                    # must be installed via BGP
+
+
 # ---- expected state, from the YAML -------------------------------------------------
 
-def _ospf_networks(router: dict) -> set[str]:
-    """Networks this router advertises into OSPF (loopback included)."""
-    nets = {str(ipaddress.ip_interface(router["loopback"]).network)}
-    for intf in router["interfaces"].values():
-        if intf.get("ospf"):
-            nets.add(str(ipaddress.ip_interface(intf["ip"]).network))
-    return nets
+def _net(ip: str) -> str:
+    return str(ipaddress.ip_interface(ip).network)
 
 
-def _connected_networks(router: dict) -> set[str]:
-    nets = {str(ipaddress.ip_interface(router["loopback"]).network)}
-    nets |= {str(ipaddress.ip_interface(i["ip"]).network) for i in router["interfaces"].values()}
-    return nets
-
-
-def expected_neighbors(desired: dict[str, dict]) -> dict[str, set[tuple[str, str]]]:
-    """{router: {(neighbour router-id, local interface)}} for every OSPF link."""
+def _ospf_links(desired: dict[str, dict]) -> dict[str, list[tuple[str, str]]]:
+    """{subnet: [(router, interface)]} for interfaces that form OSPF adjacencies."""
     by_subnet: dict[str, list[tuple[str, str]]] = defaultdict(list)
     for name, router in desired.items():
         for ifname, intf in router["interfaces"].items():
             if intf.get("ospf") in ("p2p", "area"):  # passive interfaces form no adjacency
-                by_subnet[str(ipaddress.ip_interface(intf["ip"]).network)].append((name, ifname))
+                by_subnet[_net(intf["ip"])].append((name, ifname))
+    return by_subnet
 
-    expected: dict[str, set[tuple[str, str]]] = {name: set() for name in desired}
-    for members in by_subnet.values():
+
+def ospf_domains(desired: dict[str, dict]) -> dict[str, set[str]]:
+    """{router: routers in the same OSPF domain}: connected by OSPF adjacencies."""
+    domain = {name: {name} for name in desired}
+    for members in _ospf_links(desired).values():
+        merged = set().union(*(domain[n] for n, _ in members))
+        for n in merged:
+            domain[n] = merged
+    return domain
+
+
+def _ospf_networks(router: dict) -> set[str]:
+    """Networks this router advertises into OSPF (loopback included)."""
+    nets = {_net(router["loopback"])}
+    nets |= {_net(i["ip"]) for i in router["interfaces"].values() if i.get("ospf")}
+    return nets
+
+
+def expected_state(desired: dict[str, dict]) -> dict[str, Expected]:
+    expected = {name: Expected() for name in desired}
+
+    for members in _ospf_links(desired).values():
         for name, ifname in members:
             for peer, _ in members:
                 if peer != name:
                     peer_id = str(ipaddress.ip_interface(desired[peer]["loopback"]).ip)
-                    expected[name].add((peer_id, ifname))
+                    expected[name].ospf_neighbors.add((peer_id, ifname))
+
+    domains = ospf_domains(desired)
+    all_bgp_prefixes = {
+        net for r in desired.values() for net in (r.get("bgp") or {}).get("networks") or []
+    }
+    for name, router in desired.items():
+        in_domain = set().union(*(_ospf_networks(desired[n]) for n in domains[name]))
+        expected[name].ospf_routes = in_domain - router_networks(router)
+
+        bgp = bgp_vars(name, desired)
+        if bgp:
+            expected[name].bgp_peers = {n["ip"]: n["peer"] for n in bgp["neighbors"]}
+            expected[name].bgp_prefixes = set(all_bgp_prefixes)
+            expected[name].bgp_fib = all_bgp_prefixes - set(bgp["own_prefixes"])
     return expected
-
-
-def expected_routes(desired: dict[str, dict]) -> dict[str, set[str]]:
-    """{router: {prefix}} it must learn via OSPF (everything advertised, minus its own)."""
-    advertised = set().union(*(_ospf_networks(r) for r in desired.values()))
-    return {name: advertised - _connected_networks(r) for name, r in desired.items()}
 
 
 # ---- parsers for FRR JSON output ---------------------------------------------------
@@ -96,11 +136,11 @@ def parse_ospf_neighbors(output: str) -> dict[tuple[str, str], str]:
     return result
 
 
-def parse_ospf_routes(output: str) -> dict[str, dict]:
-    """`show ip route ospf json` -> {prefix: {metric, nexthops}} for routes in the FIB.
+def parse_fib_routes(output: str) -> dict[str, dict]:
+    """`show ip route <protocol> json` -> {prefix: {metric, nexthops}} for routes in the FIB.
 
-    Connected networks also show up as OSPF routes but are not selected
-    (the connected route wins), so they are left out.
+    A protocol's routes can be present but not selected (e.g. OSPF's copy of a
+    connected network loses to the connected route), so those are left out.
     """
     data = json.loads(output)
     routes = {}
@@ -114,55 +154,119 @@ def parse_ospf_routes(output: str) -> dict[str, dict]:
     return routes
 
 
+parse_ospf_routes = parse_fib_routes  # same JSON shape for every protocol
+
+
+def parse_bgp_summary(output: str) -> dict[str, dict]:
+    """`show bgp ipv4 unicast summary json` -> {peer IP: {state, remote_as, received}}."""
+    data = json.loads(output)
+    return {
+        ip: {"state": p.get("state", ""), "remote_as": p.get("remoteAs"), "received": p.get("pfxRcd", 0)}
+        for ip, p in (data.get("peers") or {}).items()
+    }
+
+
+def parse_bgp_table(output: str) -> dict[str, dict]:
+    """`show bgp ipv4 unicast json` -> {prefix: {best, valid_paths}}; best is the AS path
+    ("" for locally originated) or None when no path is usable."""
+    data = json.loads(output)
+    table = {}
+    for prefix, paths in (data.get("routes") or {}).items():
+        best = next((p for p in paths if p.get("bestpath")), None)
+        table[prefix] = {
+            "best": None if best is None else best.get("path", ""),
+            "valid_paths": sum(1 for p in paths if p.get("valid")),
+        }
+    return table
+
+
 # ---- checks ------------------------------------------------------------------------
 
-def evaluate(name: str, neighbors: dict, routes: dict,
-             want_neighbors: set[tuple[str, str]], want_routes: set[str]) -> list[Check]:
+def evaluate(name: str, state: dict, want: Expected) -> list[Check]:
     """Compare parsed device state to the expected state. Pure function, easy to test."""
     checks = []
-    for router_id, ifname in sorted(want_neighbors):
-        state = neighbors.get((router_id, ifname))
-        checks.append(Check(name, f"ospf neighbor {router_id} on {ifname}", state == "Full",
-                            state or "not present"))
-    for router_id, ifname in sorted(set(neighbors) - want_neighbors):
+    neighbors = state.get("ospf_neighbors", {})
+    for router_id, ifname in sorted(want.ospf_neighbors):
+        nbr_state = neighbors.get((router_id, ifname))
+        checks.append(Check(name, f"ospf neighbor {router_id} on {ifname}", nbr_state == "Full",
+                            nbr_state or "not present"))
+    for router_id, ifname in sorted(set(neighbors) - want.ospf_neighbors):
         checks.append(Check(name, f"ospf neighbor {router_id} on {ifname}", False,
                             "unexpected neighbor (not in desired state)"))
-    for prefix in sorted(want_routes, key=ipaddress.ip_network):
+
+    routes = state.get("ospf_routes", {})
+    for prefix in sorted(want.ospf_routes, key=ipaddress.ip_network):
         route = routes.get(prefix)
         detail = f"metric {route['metric']} via {', '.join(route['nexthops'])}" if route else "missing"
-        checks.append(Check(name, f"route {prefix}", route is not None, detail))
+        checks.append(Check(name, f"ospf route {prefix}", route is not None, detail))
+
+    peers = state.get("bgp_peers", {})
+    for ip, peer in sorted(want.bgp_peers.items()):
+        p = peers.get(ip)
+        ok = p is not None and p["state"] == "Established"
+        detail = f"{p['state']}, {p['received']} prefixes received" if p else "not configured"
+        checks.append(Check(name, f"bgp session {ip} ({peer})", ok, detail))
+
+    table = state.get("bgp_table", {})
+    for prefix in sorted(want.bgp_prefixes, key=ipaddress.ip_network):
+        entry = table.get(prefix)
+        ok = entry is not None and entry["best"] is not None
+        if not entry:
+            detail = "not in BGP table"
+        elif entry["best"] is None:
+            detail = "no usable path"
+        else:
+            detail = f"AS path '{entry['best'] or 'local'}', {entry['valid_paths']} valid paths"
+        checks.append(Check(name, f"bgp prefix {prefix}", ok, detail))
+
+    fib = state.get("bgp_fib", {})
+    for prefix in sorted(want.bgp_fib, key=ipaddress.ip_network):
+        route = fib.get(prefix)
+        detail = f"via {', '.join(route['nexthops'])}" if route else "not installed"
+        checks.append(Check(name, f"bgp route {prefix} installed", route is not None, detail))
     return checks
 
 
-def check_device(name: str, device: dict, want_neighbors: set, want_routes: set,
-                 transport: str) -> list[Check]:
+PARSERS = {
+    "ospf_neighbors": parse_ospf_neighbors,
+    "ospf_routes": parse_fib_routes,
+    "bgp_peers": parse_bgp_summary,
+    "bgp_table": parse_bgp_table,
+    "bgp_fib": parse_fib_routes,
+}
+
+
+def check_device(name: str, device: dict, want: Expected, transport: str) -> list[Check]:
+    needed = ["ospf_neighbors", "ospf_routes"] + (["bgp_peers", "bgp_table", "bgp_fib"] if want.bgp_peers else [])
     try:
         with open_session(name, device, transport) as session:
-            neighbors = parse_ospf_neighbors(session.send_command("show ip ospf neighbor json"))
-            routes = parse_ospf_routes(session.send_command("show ip route ospf json"))
+            state = {key: PARSERS[key](session.send_command(COMMANDS[key])) for key in needed}
     except DeviceError as e:
         return [Check(name, "device reachable", False, str(e))]
     except ValueError as e:  # json.JSONDecodeError is a ValueError
         return [Check(name, "parse device output", False, f"invalid JSON from device: {e}")]
-    return evaluate(name, neighbors, routes, want_neighbors, want_routes)
+    return evaluate(name, state, want)
 
 
 def run_checks(names, devices, desired, transport) -> list[Check]:
-    want_nbrs, want_routes = expected_neighbors(desired), expected_routes(desired)
+    expected = expected_state(desired)
     with ThreadPoolExecutor(max_workers=len(names)) as pool:
-        futures = [pool.submit(check_device, n, devices[n], want_nbrs[n], want_routes[n], transport)
-                   for n in names]
+        futures = [pool.submit(check_device, n, devices[n], expected[n], transport) for n in names]
         return [c for f in futures for c in f.result()]
 
 
 def summarize(checks: list[Check], names: list[str]) -> None:
+    groups = [("ospf neighbor", "ospf nbr"), ("ospf route", "ospf rt"),
+              ("bgp session", "bgp sess"), ("bgp prefix", "bgp pfx"), ("bgp route", "bgp fib")]
     for name in names:
         mine = [c for c in checks if c.device == name]
-        nbrs = [c for c in mine if c.check.startswith("ospf neighbor")]
-        routes = [c for c in mine if c.check.startswith("route")]
-        status = "PASS" if all(c.passed for c in mine) else "FAIL"
-        log.info("%s  %-4s neighbors %d/%d Full, routes %d/%d installed", status, name,
-                 sum(c.passed for c in nbrs), len(nbrs), sum(c.passed for c in routes), len(routes))
+        status = "PASS" if mine and all(c.passed for c in mine) else "FAIL"
+        parts = []
+        for prefix, label in groups:
+            group = [c for c in mine if c.check.startswith(prefix)]
+            if group:
+                parts.append(f"{label} {sum(c.passed for c in group)}/{len(group)}")
+        log.info("%s  %-4s %s", status, name, ", ".join(parts) or mine[0].detail)
     for c in checks:
         if not c.passed:
             log.error("FAIL %s: %s (%s)", c.device, c.check, c.detail)

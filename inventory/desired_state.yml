@@ -1,37 +1,75 @@
 # Single source of truth: what every router should look like.
 # Rendered by templates/frr.conf.j2, pushed by src/push.py.
+#
+# Two autonomous systems:
+#   AS 65001: r1, r2      AS 65002: r3, r4
+#   OSPF runs inside each AS only; eBGP on the r2-r3 and r4-r1 links;
+#   iBGP between loopbacks inside each AS.
+#
+# BGP neighbors are given by router name; addresses, remote-as and
+# iBGP/eBGP settings are worked out in src/generate.py.
+
+# Prefixes each AS announces. Every BGP router in the AS originates all of
+# them (it knows them via OSPF), so each border router can announce the whole
+# AS. A router can't usefully pass on an iBGP route to its peer's own loopback:
+# FRR marks a route whose next hop is the prefix itself as inaccessible.
+autonomous_systems:
+  65001:
+    networks: [10.255.0.1/32, 10.255.0.2/32, 192.168.1.0/24]
+  65002:
+    networks: [10.255.0.3/32, 10.255.0.4/32, 192.168.2.0/24]
 
 routers:
   r1:
     loopback: 10.255.0.1/32
     interfaces:
       eth1: {description: to-r2, ip: 10.0.12.1/30, ospf: p2p}
-      eth2: {description: to-r4, ip: 10.0.14.1/30, ospf: p2p}
+      eth2: {description: ebgp-to-r4, ip: 10.0.14.1/30}
       eth3: {description: to-h1, ip: 192.168.1.1/24, ospf: passive}
     ospf:
       area: 0
+    bgp:
+      asn: 65001
+      neighbors:
+        - peer: r2
+        - peer: r4
 
   r2:
     loopback: 10.255.0.2/32
     interfaces:
       eth1: {description: to-r1, ip: 10.0.12.2/30, ospf: p2p}
-      eth2: {description: to-r3, ip: 10.0.23.1/30, ospf: p2p}
+      eth2: {description: ebgp-to-r3, ip: 10.0.23.1/30}
     ospf:
       area: 0
+    bgp:
+      asn: 65001
+      neighbors:
+        - peer: r1
+        - peer: r3
 
   r3:
     loopback: 10.255.0.3/32
     interfaces:
-      eth1: {description: to-r2, ip: 10.0.23.2/30, ospf: p2p}
+      eth1: {description: ebgp-to-r2, ip: 10.0.23.2/30}
       eth2: {description: to-r4, ip: 10.0.34.1/30, ospf: p2p}
       eth3: {description: to-h2, ip: 192.168.2.1/24, ospf: passive}
     ospf:
       area: 0
+    bgp:
+      asn: 65002
+      neighbors:
+        - peer: r2
+        - peer: r4
 
   r4:
     loopback: 10.255.0.4/32
     interfaces:
       eth1: {description: to-r3, ip: 10.0.34.2/30, ospf: p2p}
-      eth2: {description: to-r1, ip: 10.0.14.2/30, ospf: p2p}
+      eth2: {description: ebgp-to-r1, ip: 10.0.14.2/30}
     ospf:
       area: 0
+    bgp:
+      asn: 65002
+      neighbors:
+        - peer: r1
+        - peer: r3

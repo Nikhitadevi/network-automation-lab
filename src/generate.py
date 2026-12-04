@@ -13,7 +13,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from src.common import ROOT, InventoryError, load_desired_state, setup_logging
+from src.common import ROOT, InventoryError, load_desired_state, setup_logging, shared_link
 
 log = logging.getLogger(__name__)
 
@@ -29,24 +29,63 @@ _env = Environment(
 )
 
 
-def template_vars(name: str, router: dict) -> dict:
+def loopback_ip(router: dict) -> str:
+    return str(ipaddress.ip_interface(router["loopback"]).ip)
+
+
+def bgp_vars(name: str, desired: dict[str, dict]) -> dict | None:
+    """Work out BGP neighbors and policy from peer names, so the YAML stays short.
+
+    iBGP (same AS): peer on its loopback, update-source lo, next-hop-self.
+    eBGP: peer on its address on the shared link, with import/export route-maps.
+    OWN-PREFIXES = everything originated anywhere in this router's AS.
+    """
+    bgp = desired[name].get("bgp")
+    if not bgp:
+        return None
+    asn = bgp["asn"]
+    neighbors = []
+    for entry in bgp.get("neighbors") or []:
+        peer = desired[entry["peer"]]
+        remote_as = peer["bgp"]["asn"]
+        ibgp = remote_as == asn
+        ip = loopback_ip(peer) if ibgp else shared_link(desired[name], peer)[1]
+        neighbors.append({"peer": entry["peer"], "ip": ip, "remote_as": remote_as, "ibgp": ibgp})
+    own_prefixes = [
+        str(ipaddress.ip_network(net))
+        for router in desired.values() if (router.get("bgp") or {}).get("asn") == asn
+        for net in router["bgp"].get("networks") or []
+    ]
+    return {
+        "asn": asn,
+        "networks": [str(ipaddress.ip_network(n)) for n in bgp.get("networks") or []],
+        "neighbors": sorted(neighbors, key=lambda n: ipaddress.ip_address(n["ip"])),
+        "own_prefixes": sorted(set(own_prefixes), key=ipaddress.ip_network),
+        "has_ebgp": any(not n["ibgp"] for n in neighbors),
+    }
+
+
+def template_vars(name: str, desired: dict[str, dict]) -> dict:
     """Turn one router's desired state into the variables the template expects."""
+    router = desired[name]
     interfaces = {ifname: dict(intf) for ifname, intf in router["interfaces"].items()}
     interfaces["lo"] = {"ip": router["loopback"], "ospf": "area"}
     return {
         "name": name,
-        "router_id": str(ipaddress.ip_interface(router["loopback"]).ip),
+        "router_id": loopback_ip(router),
         "interfaces": interfaces,
         "ospf": router["ospf"],
+        "bgp": bgp_vars(name, desired),
     }
 
 
-def render(name: str, router: dict, template: str = "frr.conf.j2") -> str:
-    return _env.get_template(template).render(**template_vars(name, router))
+def render(name: str, desired: dict[str, dict], template: str = "frr.conf.j2") -> str:
+    """Render one router. Takes the whole desired state: BGP needs the peers' details."""
+    return _env.get_template(template).render(**template_vars(name, desired))
 
 
 def render_all(desired: dict[str, dict]) -> dict[str, str]:
-    return {name: render(name, router) for name, router in desired.items()}
+    return {name: render(name, desired) for name in desired}
 
 
 def main(argv: list[str] | None = None) -> int:

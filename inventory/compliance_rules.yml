@@ -10,6 +10,7 @@
 #   block_forbidden          no matching block may have a child matching `pattern`
 #   interfaces_in_inventory  only interfaces from desired_state.yml (plus lo) may be configured
 #   command_output           output of `command` must contain `contains`
+#   ebgp_policy              every eBGP neighbor has a route-map both in and out
 
 rules:
   - id: integrated-config
@@ -58,6 +59,24 @@ rules:
   - id: no-unexpected-interfaces
     description: Only interfaces defined in desired_state.yml are configured
     type: interfaces_in_inventory
+
+  - id: ebgp-links-no-ospf
+    description: Inter-AS links never run OSPF (no IGP adjacency with another AS)
+    type: block_forbidden
+    block: '^interface eth\d+$'
+    when: '^description ebgp-'
+    pattern: '^ip ospf area'
+
+  - id: bgp-router-id
+    description: BGP router-id is set explicitly
+    type: block_required
+    block: '^router bgp \d+$'
+    when: '^neighbor '
+    pattern: '^bgp router-id \d+\.\d+\.\d+\.\d+$'
+
+  - id: ebgp-policy
+    description: Every eBGP session has import and export policy
+    type: ebgp_policy
 
   - id: login-banner
     description: Login banner carries the legal notice

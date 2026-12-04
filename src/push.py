@@ -4,11 +4,12 @@ For each router: render the desired config, read the running config,
 send only the missing commands, `write memory`, and re-read to confirm
 nothing is still missing. Routers are handled in parallel.
 
-This is a merge push: it adds and changes config but never removes it.
-Lines on the router that are not in the desired state are reported as drift
-(removal is the job of compliance/rollback).
+By default this is a merge push: it adds and changes config but never
+removes it, and lines on the router that are not in the desired state are
+reported as drift. --replace also removes those lines, so the router ends up
+exactly as rendered (the same operation as compliance --rollback).
 
-Usage: python -m src.push [--dry-run] [--devices r1 r2] [--transport ssh|docker] [-v]
+Usage: python -m src.push [--dry-run] [--replace] [--devices r1 r2] [--transport ssh|docker] [-v]
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from src.common import InventoryError, load_desired_state, load_devices, setup_logging
-from src.config import extra_lines, missing_commands, unified_diff
+from src.config import extra_lines, missing_commands, removal_commands, unified_diff
 from src.connect import TRANSPORTS, DeviceError, open_session
 from src.generate import render
 
@@ -37,14 +38,18 @@ class PushResult:
     error: str = ""
 
 
-def push_device(name: str, device: dict, candidate: str, dry_run: bool, transport: str) -> PushResult:
+def push_device(name: str, device: dict, candidate: str, dry_run: bool, transport: str,
+                replace: bool = False) -> PushResult:
     try:
         with open_session(name, device, transport) as session:
             running = session.send_command("show running-config")
-            commands = missing_commands(running, candidate)
             extras = extra_lines(running, candidate)
-            for line in extras:
-                log.warning("%s: on device but not in desired state: %s", name, line)
+            # Removals first: e.g. a neighbor's old remote-as must go before a new one is set.
+            commands = (removal_commands(running, candidate) if replace else []) + \
+                missing_commands(running, candidate)
+            if not replace:
+                for line in extras:
+                    log.warning("%s: on device but not in desired state: %s", name, line)
 
             if not commands:
                 log.info("%s: already matches desired state", name)
@@ -59,11 +64,14 @@ def push_device(name: str, device: dict, candidate: str, dry_run: bool, transpor
             session.send_config(commands)
             session.save()
 
-            still_missing = missing_commands(session.send_command("show running-config"), candidate)
+            after = session.send_command("show running-config")
+            still_missing = missing_commands(after, candidate)
             if still_missing:
                 raise DeviceError(f"{name}: config did not apply, still missing: {still_missing}")
+            if replace and extra_lines(after, candidate):
+                raise DeviceError(f"{name}: replace left extra lines: {extra_lines(after, candidate)}")
             log.info("%s: pushed and saved", name)
-            return PushResult(name, "changed", commands, extras)
+            return PushResult(name, "changed", commands, [] if replace else extras)
     except DeviceError as e:
         log.error("%s", e)
         return PushResult(name, "failed", error=str(e))
@@ -75,6 +83,8 @@ def push_device(name: str, device: dict, candidate: str, dry_run: bool, transpor
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="show changes, do not push")
+    parser.add_argument("--replace", action="store_true",
+                        help="also remove config that is not in the desired state")
     parser.add_argument("--devices", nargs="+", metavar="NAME", help="limit to these routers")
     parser.add_argument("--transport", choices=sorted(TRANSPORTS), default="ssh")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -97,7 +107,8 @@ def main(argv: list[str] | None = None) -> int:
     start = time.monotonic()
     with ThreadPoolExecutor(max_workers=len(names)) as pool:
         futures = [
-            pool.submit(push_device, n, devices[n], render(n, desired[n]), args.dry_run, args.transport)
+            pool.submit(push_device, n, devices[n], render(n, desired), args.dry_run, args.transport,
+                        args.replace)
             for n in names
         ]
         results = [f.result() for f in futures]
