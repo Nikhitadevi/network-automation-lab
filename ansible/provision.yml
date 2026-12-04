@@ -1,0 +1,15 @@
+---
+# Configure every router from inventory/desired_state.yml, then verify.
+#   ansible-playbook provision.yml                 push + verify
+#   ansible-playbook provision.yml --check --diff  dry run: show what would change
+- name: Provision routers
+  hosts: routers
+  gather_facts: false
+  roles:
+    - frr_provision
+
+- name: Verify routing state
+  hosts: routers
+  gather_facts: false
+  roles:
+    - frr_verify

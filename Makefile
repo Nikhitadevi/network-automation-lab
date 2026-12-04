@@ -7,7 +7,8 @@ PY := .venv/bin/python
 export
 
 .PHONY: help venv lab-image lab-up lab-down lab-inspect lab-ping generate diff push push-replace verify \
-	backup backup-list backup-diff compliance rollback
+	backup backup-list backup-diff compliance rollback \
+	ansible-deps ansible-provision ansible-check ansible-verify
 
 help:
 	@echo "venv         create .venv and install requirements"
@@ -26,6 +27,10 @@ help:
 	@echo "backup-diff  diff the last two backups"
 	@echo "compliance   check policy rules and drift from the desired state"
 	@echo "rollback     remove drift (back to the desired state), then verify"
+	@echo "ansible-deps       install the pinned Ansible collections"
+	@echo "ansible-provision  push + verify with Ansible (same YAML and template)"
+	@echo "ansible-check      Ansible dry run: --check --diff"
+	@echo "ansible-verify     verify with Ansible"
 
 venv:
 	python3 -m venv .venv
@@ -79,3 +84,17 @@ compliance:
 rollback:
 	$(PY) -m src.compliance --rollback
 	$(PY) -m src.verify --wait 60
+
+ANSIBLE := cd ansible && ../.venv/bin/ansible-playbook
+
+ansible-deps:
+	cd ansible && ../.venv/bin/ansible-galaxy collection install -r requirements.yml -p collections
+
+ansible-provision:
+	$(ANSIBLE) provision.yml
+
+ansible-check:
+	$(ANSIBLE) provision.yml --check --diff
+
+ansible-verify:
+	$(ANSIBLE) verify.yml

@@ -19,3 +19,6 @@ output/
 
 # Logs
 logs/
+
+# Ansible collections (install from ansible/requirements.yml)
+ansible/collections/

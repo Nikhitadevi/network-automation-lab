@@ -1,0 +1,3 @@
+# Hosts come from the repo's single source of truth, inventory/devices.yml,
+# via plugins/inventory/netlab.py. There is no separate Ansible host list.
+plugin: netlab

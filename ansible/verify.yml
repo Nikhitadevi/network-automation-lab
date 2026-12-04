@@ -1,0 +1,6 @@
+---
+- name: Verify routing state
+  hosts: routers
+  gather_facts: false
+  roles:
+    - frr_verify

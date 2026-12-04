@@ -1,0 +1,3 @@
+---
+netlab_repo: "{{ playbook_dir }}/.."
+netlab_output_dir: "{{ netlab_repo }}/output/ansible"

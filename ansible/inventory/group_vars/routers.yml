@@ -1,0 +1,7 @@
+# How Ansible talks to the routers: SSH into vtysh, same as the Python tooling.
+# Credentials come from the environment (LAB_USER / LAB_PASSWORD, see .env).
+ansible_connection: ansible.netcommon.network_cli
+ansible_network_os: frr.frr.frr
+ansible_network_cli_ssh_type: paramiko
+ansible_user: "{{ lookup('ansible.builtin.env', 'LAB_USER') }}"
+ansible_password: "{{ lookup('ansible.builtin.env', 'LAB_PASSWORD') }}"

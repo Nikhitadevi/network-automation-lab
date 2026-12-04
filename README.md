@@ -54,6 +54,18 @@ make lab-ping               # ping every link
 make lab-down
 ```
 
+The same provisioning and verification with Ansible (same YAML, same template):
+
+```bash
+make ansible-deps           # pinned collections (frr.frr, ansible.netcommon)
+make ansible-provision      # push + verify
+make ansible-check          # --check --diff
+```
+
+Python vs Ansible on this lab: bare lab to verified network in 19.5 s vs 39.3 s;
+Python can also replace config, detect extra lines and roll back, which the FRR
+Ansible collection can't. Full comparison in [docs/step8-ansible.md](docs/step8-ansible.md).
+
 ## Progress
 
 | Step | Notes |
@@ -66,3 +78,4 @@ make lab-down
 | 5. Backups | [docs/step5-backup.md](docs/step5-backup.md) |
 | 6. Compliance, drift, rollback | [docs/step6-compliance.md](docs/step6-compliance.md) |
 | 7. BGP between two ASes | [docs/step7-bgp.md](docs/step7-bgp.md) |
+| 8. Ansible, compared with Python | [docs/step8-ansible.md](docs/step8-ansible.md) |

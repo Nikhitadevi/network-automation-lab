@@ -1,0 +1,4 @@
+---
+# Up to 12 x 5 s = 60 s for OSPF/BGP to converge, like `verify --wait 60`.
+verify_retries: 12
+verify_delay: 5

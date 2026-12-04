@@ -1,0 +1,45 @@
+---
+# Render the router's config from the shared template and push what is missing.
+# cli_config asks the frr.frr cliconf plugin for a diff against the running
+# config and sends only those lines (merge: nothing is ever removed).
+
+- name: Work out template variables from inventory/desired_state.yml
+  ansible.builtin.set_fact:
+    frr: "{{ inventory_hostname | netlab_template_vars }}"
+
+- name: Create the output directory
+  ansible.builtin.file:
+    path: "{{ netlab_output_dir }}"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  run_once: true
+  check_mode: false
+
+- name: Render config from templates/frr.conf.j2
+  ansible.builtin.template:
+    src: "{{ netlab_repo }}/templates/frr.conf.j2"
+    dest: "{{ netlab_output_dir }}/{{ inventory_hostname }}.conf"
+    lstrip_blocks: true
+    trim_blocks: true
+    mode: "0644"
+  vars:
+    name: "{{ frr.name }}"
+    router_id: "{{ frr.router_id }}"
+    interfaces: "{{ frr.interfaces }}"
+    ospf: "{{ frr.ospf }}"
+    bgp: "{{ frr.bgp }}"
+  delegate_to: localhost
+  check_mode: false  # a local file; --check still needs it to compute the device diff
+
+- name: Push missing config lines
+  ansible.netcommon.cli_config:
+    config: "{{ lookup('ansible.builtin.file', netlab_output_dir ~ '/' ~ inventory_hostname ~ '.conf') }}"
+  register: frr_push
+
+- name: Save the running config
+  ansible.netcommon.cli_command:
+    command: write memory
+  register: frr_save
+  when: frr_push.changed
+  failed_when: "'[OK]' not in frr_save.stdout"

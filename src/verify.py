@@ -310,6 +310,11 @@ def main(argv: list[str] | None = None) -> int:
         elapsed = time.monotonic() - start
         if not failing or elapsed + RETRY_INTERVAL > args.wait:
             break
+        # Retrying only helps while the network converges. Retrying a failed login
+        # trips sshd's PerSourcePenalties and locks this host out of the device.
+        if any(c.check == "device reachable" for c in failing):
+            log.error("A device is unreachable or rejected the login; not retrying")
+            break
         log.info("%d checks failing after %.0fs, retrying in %ds", len(failing), elapsed, RETRY_INTERVAL)
         time.sleep(RETRY_INTERVAL)
 

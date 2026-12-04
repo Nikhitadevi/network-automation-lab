@@ -1,0 +1,107 @@
+---
+# The same checks as src/verify.py, written natively in Ansible: read FRR's
+# JSON with cli_command, retry while the network converges, then assert.
+# Expectations come from desired_state.yml via the netlab_expected filter.
+
+- name: Work out the expected state from inventory/desired_state.yml
+  ansible.builtin.set_fact:
+    want: "{{ inventory_hostname | netlab_expected }}"
+
+# Fail fast, with no retries, if we can't log in. The wait tasks below retry,
+# and a retried wrong password trips sshd's PerSourcePenalties: the automation
+# host locked itself out of r1 for ~4 minutes before this check existed.
+- name: Check the device is reachable and the login works
+  ansible.netcommon.cli_command:
+    command: show version
+
+- name: Wait for OSPF neighbours to be Full
+  ansible.netcommon.cli_command:
+    command: show ip ospf neighbor json
+  register: ospf_nbr
+  vars:
+    full_ids: >-
+      {{ (ospf_nbr.stdout | from_json).neighbors | default({}) | dict2items
+         | selectattr('value.0.converged', 'equalto', 'Full') | map(attribute='key') | list }}
+  until: want.ospf_neighbors | map(attribute='router_id') | difference(full_ids) | length == 0
+  retries: "{{ verify_retries }}"
+  delay: "{{ verify_delay }}"
+  failed_when: false
+
+- name: Wait for BGP sessions to be Established
+  ansible.netcommon.cli_command:
+    command: show bgp ipv4 unicast summary json
+  register: bgp_sum
+  vars:
+    up_peers: >-
+      {{ (bgp_sum.stdout | from_json).peers | default({}) | dict2items
+         | selectattr('value.state', 'equalto', 'Established') | map(attribute='key') | list }}
+  until: want.bgp_peers | map(attribute='ip') | difference(up_peers) | length == 0
+  retries: "{{ verify_retries }}"
+  delay: "{{ verify_delay }}"
+  failed_when: false
+  when: want.bgp_peers | length > 0
+
+- name: Wait for BGP routes to be installed
+  ansible.netcommon.cli_command:
+    command: show ip route bgp json
+  register: bgp_fib
+  until: want.bgp_fib | difference((bgp_fib.stdout | from_json).keys() | list) | length == 0
+  retries: "{{ verify_retries }}"
+  delay: "{{ verify_delay }}"
+  failed_when: false
+  when: want.bgp_fib | length > 0
+
+- name: Read OSPF routes and the BGP table
+  ansible.netcommon.cli_command:
+    command: "{{ item }}"
+  loop:
+    - show ip route ospf json
+    - show bgp ipv4 unicast json
+  register: tables
+
+- name: Parse device output
+  ansible.builtin.set_fact:
+    nbrs: "{{ (ospf_nbr.stdout | from_json).neighbors | default({}) }}"
+    ospf_rt: "{{ tables.results[0].stdout | from_json }}"
+    bgp_table: "{{ (tables.results[1].stdout | from_json).routes | default({}) }}"
+    peers: "{{ (bgp_sum.stdout | default('{}') | from_json).peers | default({}) }}"
+    fib: "{{ bgp_fib.stdout | default('{}') | from_json }}"
+
+- name: OSPF neighbour is Full
+  ansible.builtin.assert:
+    that: nbrs[item.router_id] is defined and nbrs[item.router_id][0].converged == 'Full'
+    fail_msg: "ospf neighbor {{ item.router_id }} on {{ item.interface }}: {{ nbrs[item.router_id][0].converged | default('not present') }}"
+    quiet: true
+  loop: "{{ want.ospf_neighbors }}"
+  loop_control:
+    label: "{{ item.router_id }} on {{ item.interface }}"
+
+- name: OSPF route installed
+  ansible.builtin.assert:
+    that: ospf_rt[item] is defined and (ospf_rt[item] | selectattr('installed', 'defined') | list | length > 0)
+    fail_msg: "ospf route {{ item }}: missing"
+    quiet: true
+  loop: "{{ want.ospf_routes }}"
+
+- name: BGP session Established
+  ansible.builtin.assert:
+    that: peers[item.ip] is defined and peers[item.ip].state == 'Established'
+    fail_msg: "bgp session {{ item.ip }} ({{ item.peer }}): {{ peers[item.ip].state | default('not configured') }}"
+    quiet: true
+  loop: "{{ want.bgp_peers }}"
+  loop_control:
+    label: "{{ item.ip }} ({{ item.peer }})"
+
+- name: BGP prefix has a best path
+  ansible.builtin.assert:
+    that: bgp_table[item] is defined and (bgp_table[item] | selectattr('bestpath', 'defined') | list | length > 0)
+    fail_msg: "bgp prefix {{ item }}: no best path"
+    quiet: true
+  loop: "{{ want.bgp_prefixes }}"
+
+- name: Remote-AS prefix installed via BGP
+  ansible.builtin.assert:
+    that: fib[item] is defined and fib[item][0].installed | default(false)
+    fail_msg: "bgp route {{ item }}: not installed"
+    quiet: true
+  loop: "{{ want.bgp_fib }}"
