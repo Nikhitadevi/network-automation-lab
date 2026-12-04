@@ -32,14 +32,14 @@ backups/
 
 ## Results
 
-**Backup 1** (`365a7b7`): 4/4 devices, committed. r1/r3 37 lines, r2/r4 30 lines.
+**Backup 1** (`3d339b6`): 4/4 devices, committed. r1/r3 37 lines, r2/r4 30 lines.
 
 **A hand change was made on r1**, as an engineer might do outside the
 pipeline: `ip ospf cost 100` on eth1 (the link to r2). r1's route to
 r2's loopback moved from `metric 10 via eth1` (direct) to `metric 30 via eth2`
 (the long way round via r4 and r3).
 
-**Backup 2** (`718882b`) flagged it straight away:
+**Backup 2** (`feb25f1`) flagged it straight away:
 
 ```
 r1: 38 lines, sha256 f64462dbe4cb..., CHANGED since previous backup
