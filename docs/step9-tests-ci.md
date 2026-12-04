@@ -22,11 +22,11 @@ quirks (e.g. OSPF listing connected networks that it doesn't install).
 
 | File | Tests | What it proves |
 |---|---|---|
-| `test_inventory.py` | 13 | The real YAML loads; 11 kinds of bad input are rejected with a specific message (duplicate IP, non-/32 loopback, one-sided BGP session, eBGP peers without a shared subnet, AS prefix not attached, ...) |
+| `test_inventory.py` | 14 | The real YAML loads; 13 kinds of bad input are rejected with a specific message (duplicate IP, non-/32 loopback, one-sided BGP session, eBGP peers without a shared subnet, AS prefix not attached, missing file, invalid YAML, ...) |
 | `test_generate.py` | 7 | **Golden test:** the template reproduces r1's captured running config line for line; BGP neighbours, iBGP vs eBGP settings and policy derived correctly; a missing variable is an error, not an empty string |
-| `test_config.py` | 11 | Three-level parsing; a bare router gets every line in the right context (address-family closed, empty route-map exited); drift removal for interface lines, rogue interfaces, whole route-maps and address-family lines; the step-7 migration |
+| `test_config.py` | 10 | Three-level parsing; a bare router gets every line in the right context (address-family closed, empty route-map exited); drift removal for interface lines, rogue interfaces, whole route-maps and address-family lines; the step-7 migration |
 | `test_compliance.py` | 20 | The healthy router passes all 12 rules; **each rule catches its own violation** (11 cases); banner via command output; bad rule files are rejected |
-| `test_verify.py` | 12 | Expected state for the whole lab is 54 checks; parsers on real JSON; healthy r1 passes 13/13; **with the eBGP link down only the session fails**, and the route to AS 65002 is still installed via r2 |
+| `test_verify.py` | 11 | Expected state for the whole lab is 54 checks; parsers on real JSON; healthy r1 passes 13/13; **with the eBGP link down only the session fails**, and the route to AS 65002 is still installed via r2 |
 | `test_backup.py` | 8 | Banner removal; four secret formats redacted (including the step-5 MD5-key bug); incomplete backups skipped; diffs |
 | `test_push.py` | 6 | `push_device` against a **fake router** that keeps a running config and applies commands: bare → configured, second push sends nothing, dry run sends nothing, merge reports drift but `--replace` removes it, rejected command fails the device, config that doesn't stick fails loudly |
 
