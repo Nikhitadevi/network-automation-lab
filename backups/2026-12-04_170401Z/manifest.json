@@ -1,0 +1,22 @@
+{
+  "timestamp": "2026-12-04_170401Z",
+  "transport": "ssh",
+  "devices": {
+    "r1": {
+      "sha256": "f64462dbe4cbfa6aae3b64607cdf8c3ffe5f7c736c4d69634a6087fc16de6233",
+      "lines": 38
+    },
+    "r2": {
+      "sha256": "8a0e6da6d771cac521243959054cf4781f14d2990852e5ae37f5459e94cd0e31",
+      "lines": 30
+    },
+    "r3": {
+      "sha256": "2ced982a04c057cdd82c634e4fe396dde5a046111ad1cf32c543db0442231353",
+      "lines": 37
+    },
+    "r4": {
+      "sha256": "3c22c88d22313c8e07aead74992d451f03b3bc6ba0a126e36634048b5d2fd35f",
+      "lines": 30
+    }
+  }
+}
