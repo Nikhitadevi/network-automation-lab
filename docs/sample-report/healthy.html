@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network Lab Report</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --border: #e2e1dc;
+    --pass: #1f7a4d; --pass-bg: #e3f3ea; --fail: #b3261e; --fail-bg: #fbe5e3; --warn: #8a5a00; --warn-bg: #fdf1d8;
+    --accent: #2f5d8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151514; --surface: #1e1e1c; --text: #ecebe6; --muted: #a3a29b; --border: #33332f;
+      --pass: #6fcf97; --pass-bg: #1c3326; --fail: #f28b82; --fail-bg: #3a1f1d; --warn: #f2c46d; --warn-bg: #3a2f18;
+      --accent: #8ab4e0;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151514; --surface: #1e1e1c; --text: #ecebe6; --muted: #a3a29b; --border: #33332f;
+    --pass: #6fcf97; --pass-bg: #1c3326; --fail: #f28b82; --fail-bg: #3a1f1d; --warn: #f2c46d; --warn-bg: #3a2f18;
+    --accent: #8ab4e0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 40px 0 12px; }
+  h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 20px 0 8px; }
+  .meta { color: var(--muted); margin: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 24px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .card .value { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .card .label { color: var(--muted); font-size: 13px; }
+  .card.bad .value { color: var(--fail); }
+  .device { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px 20px 20px; margin-top: 16px; }
+  .device-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; padding-top: 16px; }
+  .device-head h2 { margin: 0; }
+  .device-head .meta { font-size: 14px; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+  .pass { color: var(--pass); background: var(--pass-bg); }
+  .fail { color: var(--fail); background: var(--fail-bg); }
+  .warn { color: var(--warn); background: var(--warn-bg); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  code { font: 13px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .empty { color: var(--muted); font-size: 14px; margin: 4px 0; }
+  ul.issues { margin: 4px 0; padding-left: 18px; font-size: 14px; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Network Lab Report</h1>
+  <p class="meta">Generated 2026-12-04 18:10 UTC · 4 routers · collected live over SSH in 1.3 s</p>
+
+  <div class="cards">
+    <div class="card"><div class="value">4/4</div><div class="label">Routers healthy</div></div>
+    <div class="card"><div class="value">54/54</div><div class="label">Verification checks</div></div>
+    <div class="card"><div class="value">48/48</div><div class="label">Compliance rules</div></div>
+    <div class="card"><div class="value">4/4</div><div class="label">In sync with YAML</div></div>
+    <div class="card"><div class="value">4/4</div><div class="label">OSPF adjacencies Full</div></div>
+    <div class="card"><div class="value">8/8</div><div class="label">BGP sessions up</div></div>
+  </div>
+
+  <section class="device" id="r1">
+    <div class="device-head">
+      <h2>r1</h2>
+<span class="badge pass">healthy</span>      <p class="meta">172.20.20.11 · AS 65001 · FRRouting 10.6.2_git (r1)</p>
+    </div>
+
+    <div class="grid">
+      <div>
+        <h3>Interfaces</h3>
+        <div class="table-wrap"><table>
+          <tr><th>Name</th><th>Status</th><th>IPv4</th><th>Description</th></tr>
+          <tr><td><code>eth0</code></td><td><span class="badge pass">up</span></td><td><code>172.20.20.11/24</code></td><td>management</td></tr>
+          <tr><td><code>eth1</code></td><td><span class="badge pass">up</span></td><td><code>10.0.12.1/30</code></td><td>to-r2</td></tr>
+          <tr><td><code>eth2</code></td><td><span class="badge pass">up</span></td><td><code>10.0.14.1/30</code></td><td>ebgp-to-r4</td></tr>
+          <tr><td><code>eth3</code></td><td><span class="badge pass">up</span></td><td><code>192.168.1.1/24</code></td><td>to-h1</td></tr>
+          <tr><td><code>lo</code></td><td><span class="badge pass">up</span></td><td><code>10.255.0.1/32</code></td><td></td></tr>
+        </table></div>
+      </div>
+      <div>
+        <h3>Routes by protocol</h3>
+        <div class="table-wrap"><table>
+          <tr><th>Protocol</th><th class="num">In RIB</th><th class="num">Installed</th></tr>
+          <tr><td>kernel</td><td class="num">1</td><td class="num">1</td></tr>
+          <tr><td>connected</td><td class="num">5</td><td class="num">5</td></tr>
+          <tr><td>local</td><td class="num">5</td><td class="num">5</td></tr>
+          <tr><td>ospf</td><td class="num">4</td><td class="num">1</td></tr>
+          <tr><td>ebgp</td><td class="num">3</td><td class="num">3</td></tr>
+          <tr><td>total</td><td class="num">18</td><td class="num">15</td></tr>
+        </table></div>
+      </div>
+    </div>
+
+    <h3>OSPF neighbours</h3>
+    <div class="table-wrap"><table>
+      <tr><th>Router ID</th><th>State</th><th>Interface</th><th>Address</th><th>Up</th></tr>
+      <tr><td><code>10.255.0.2</code></td><td><span class="badge pass">Full/-</span></td><td><code>eth1</code></td><td><code>10.0.12.2</code></td><td>41m09s</td></tr>
+    </table></div>
+
+    <h3>BGP peers</h3>
+    <div class="table-wrap"><table>
+      <tr><th>Address</th><th>Peer</th><th class="num">AS</th><th>State</th><th>Up</th><th class="num">Received</th><th class="num">Sent</th></tr>
+      <tr><td><code>10.0.14.2</code></td><td>r4</td><td class="num">65002</td><td><span class="badge pass">Established</span></td><td>00:00:17</td><td class="num">3</td><td class="num">3</td></tr>
+      <tr><td><code>10.255.0.2</code></td><td>r2</td><td class="num">65001</td><td><span class="badge pass">Established</span></td><td>00:41:03</td><td class="num">5</td><td class="num">6</td></tr>
+    </table></div>
+
+    <div class="grid">
+      <div>
+        <h3>Verification <span class="badge pass">13/13</span></h3>
+<p class="empty">All checks passed.</p>      </div>
+      <div>
+        <h3>Compliance <span class="badge pass">12/12</span></h3>
+<p class="empty">All rules passed.</p>      </div>
+    </div>
+
+    <h3>Drift from desired state <span class="badge pass">in sync</span></h3>
+<p class="empty">Running config matches the config rendered from <code>desired_state.yml</code>.</p>  </section>
+  <section class="device" id="r2">
+    <div class="device-head">
+      <h2>r2</h2>
+<span class="badge pass">healthy</span>      <p class="meta">172.20.20.12 · AS 65001 · FRRouting 10.6.2_git (r2)</p>
+    </div>
+
+    <div class="grid">
+      <div>
+        <h3>Interfaces</h3>
+        <div class="table-wrap"><table>
+          <tr><th>Name</th><th>Status</th><th>IPv4</th><th>Description</th></tr>
+          <tr><td><code>eth0</code></td><td><span class="badge pass">up</span></td><td><code>172.20.20.12/24</code></td><td>management</td></tr>
+          <tr><td><code>eth1</code></td><td><span class="badge pass">up</span></td><td><code>10.0.12.2/30</code></td><td>to-r1</td></tr>
+          <tr><td><code>eth2</code></td><td><span class="badge pass">up</span></td><td><code>10.0.23.1/30</code></td><td>ebgp-to-r3</td></tr>
+          <tr><td><code>lo</code></td><td><span class="badge pass">up</span></td><td><code>10.255.0.2/32</code></td><td></td></tr>
+        </table></div>
+      </div>
+      <div>
+        <h3>Routes by protocol</h3>
+        <div class="table-wrap"><table>
+          <tr><th>Protocol</th><th class="num">In RIB</th><th class="num">Installed</th></tr>
+          <tr><td>kernel</td><td class="num">1</td><td class="num">1</td></tr>
+          <tr><td>connected</td><td class="num">4</td><td class="num">4</td></tr>
+          <tr><td>local</td><td class="num">4</td><td class="num">4</td></tr>
+          <tr><td>ospf</td><td class="num">4</td><td class="num">2</td></tr>
+          <tr><td>ebgp</td><td class="num">3</td><td class="num">3</td></tr>
+          <tr><td>total</td><td class="num">16</td><td class="num">14</td></tr>
+        </table></div>
+      </div>
+    </div>
+
+    <h3>OSPF neighbours</h3>
+    <div class="table-wrap"><table>
+      <tr><th>Router ID</th><th>State</th><th>Interface</th><th>Address</th><th>Up</th></tr>
+      <tr><td><code>10.255.0.1</code></td><td><span class="badge pass">Full/-</span></td><td><code>eth1</code></td><td><code>10.0.12.1</code></td><td>41m09s</td></tr>
+    </table></div>
+
+    <h3>BGP peers</h3>
+    <div class="table-wrap"><table>
+      <tr><th>Address</th><th>Peer</th><th class="num">AS</th><th>State</th><th>Up</th><th class="num">Received</th><th class="num">Sent</th></tr>
+      <tr><td><code>10.0.23.2</code></td><td>r3</td><td class="num">65002</td><td><span class="badge pass">Established</span></td><td>00:41:19</td><td class="num">3</td><td class="num">3</td></tr>
+      <tr><td><code>10.255.0.1</code></td><td>r1</td><td class="num">65001</td><td><span class="badge pass">Established</span></td><td>00:41:03</td><td class="num">5</td><td class="num">6</td></tr>
+    </table></div>
+
+    <div class="grid">
+      <div>
+        <h3>Verification <span class="badge pass">14/14</span></h3>
+<p class="empty">All checks passed.</p>      </div>
+      <div>
+        <h3>Compliance <span class="badge pass">12/12</span></h3>
+<p class="empty">All rules passed.</p>      </div>
+    </div>
+
+    <h3>Drift from desired state <span class="badge pass">in sync</span></h3>
+<p class="empty">Running config matches the config rendered from <code>desired_state.yml</code>.</p>  </section>
+  <section class="device" id="r3">
+    <div class="device-head">
+      <h2>r3</h2>
+<span class="badge pass">healthy</span>      <p class="meta">172.20.20.13 · AS 65002 · FRRouting 10.6.2_git (r3)</p>
+    </div>
+
+    <div class="grid">
+      <div>
+        <h3>Interfaces</h3>
+        <div class="table-wrap"><table>
+          <tr><th>Name</th><th>Status</th><th>IPv4</th><th>Description</th></tr>
+          <tr><td><code>eth0</code></td><td><span class="badge pass">up</span></td><td><code>172.20.20.13/24</code></td><td>management</td></tr>
+          <tr><td><code>eth1</code></td><td><span class="badge pass">up</span></td><td><code>10.0.23.2/30</code></td><td>ebgp-to-r2</td></tr>
+          <tr><td><code>eth2</code></td><td><span class="badge pass">up</span></td><td><code>10.0.34.1/30</code></td><td>to-r4</td></tr>
+          <tr><td><code>eth3</code></td><td><span class="badge pass">up</span></td><td><code>192.168.2.1/24</code></td><td>to-h2</td></tr>
+          <tr><td><code>lo</code></td><td><span class="badge pass">up</span></td><td><code>10.255.0.3/32</code></td><td></td></tr>
+        </table></div>
+      </div>
+      <div>
+        <h3>Routes by protocol</h3>
+        <div class="table-wrap"><table>
+          <tr><th>Protocol</th><th class="num">In RIB</th><th class="num">Installed</th></tr>
+          <tr><td>kernel</td><td class="num">1</td><td class="num">1</td></tr>
+          <tr><td>connected</td><td class="num">5</td><td class="num">5</td></tr>
+          <tr><td>local</td><td class="num">5</td><td class="num">5</td></tr>
+          <tr><td>ospf</td><td class="num">4</td><td class="num">1</td></tr>
+          <tr><td>ebgp</td><td class="num">3</td><td class="num">3</td></tr>
+          <tr><td>total</td><td class="num">18</td><td class="num">15</td></tr>
+        </table></div>
+      </div>
+    </div>
+
+    <h3>OSPF neighbours</h3>
+    <div class="table-wrap"><table>
+      <tr><th>Router ID</th><th>State</th><th>Interface</th><th>Address</th><th>Up</th></tr>
+      <tr><td><code>10.255.0.4</code></td><td><span class="badge pass">Full/-</span></td><td><code>eth2</code></td><td><code>10.0.34.2</code></td><td>41m09s</td></tr>
+    </table></div>
+
+    <h3>BGP peers</h3>
+    <div class="table-wrap"><table>
+      <tr><th>Address</th><th>Peer</th><th class="num">AS</th><th>State</th><th>Up</th><th class="num">Received</th><th class="num">Sent</th></tr>
+      <tr><td><code>10.0.23.1</code></td><td>r2</td><td class="num">65001</td><td><span class="badge pass">Established</span></td><td>00:41:19</td><td class="num">3</td><td class="num">3</td></tr>
+      <tr><td><code>10.255.0.4</code></td><td>r4</td><td class="num">65002</td><td><span class="badge pass">Established</span></td><td>00:41:03</td><td class="num">5</td><td class="num">6</td></tr>
+    </table></div>
+
+    <div class="grid">
+      <div>
+        <h3>Verification <span class="badge pass">13/13</span></h3>
+<p class="empty">All checks passed.</p>      </div>
+      <div>
+        <h3>Compliance <span class="badge pass">12/12</span></h3>
+<p class="empty">All rules passed.</p>      </div>
+    </div>
+
+    <h3>Drift from desired state <span class="badge pass">in sync</span></h3>
+<p class="empty">Running config matches the config rendered from <code>desired_state.yml</code>.</p>  </section>
+  <section class="device" id="r4">
+    <div class="device-head">
+      <h2>r4</h2>
+<span class="badge pass">healthy</span>      <p class="meta">172.20.20.14 · AS 65002 · FRRouting 10.6.2_git (r4)</p>
+    </div>
+
+    <div class="grid">
+      <div>
+        <h3>Interfaces</h3>
+        <div class="table-wrap"><table>
+          <tr><th>Name</th><th>Status</th><th>IPv4</th><th>Description</th></tr>
+          <tr><td><code>eth0</code></td><td><span class="badge pass">up</span></td><td><code>172.20.20.14/24</code></td><td>management</td></tr>
+          <tr><td><code>eth1</code></td><td><span class="badge pass">up</span></td><td><code>10.0.34.2/30</code></td><td>to-r3</td></tr>
+          <tr><td><code>eth2</code></td><td><span class="badge pass">up</span></td><td><code>10.0.14.2/30</code></td><td>ebgp-to-r1</td></tr>
+          <tr><td><code>lo</code></td><td><span class="badge pass">up</span></td><td><code>10.255.0.4/32</code></td><td></td></tr>
+        </table></div>
+      </div>
+      <div>
+        <h3>Routes by protocol</h3>
+        <div class="table-wrap"><table>
+          <tr><th>Protocol</th><th class="num">In RIB</th><th class="num">Installed</th></tr>
+          <tr><td>kernel</td><td class="num">1</td><td class="num">1</td></tr>
+          <tr><td>connected</td><td class="num">4</td><td class="num">4</td></tr>
+          <tr><td>local</td><td class="num">4</td><td class="num">4</td></tr>
+          <tr><td>ospf</td><td class="num">4</td><td class="num">2</td></tr>
+          <tr><td>ebgp</td><td class="num">3</td><td class="num">3</td></tr>
+          <tr><td>total</td><td class="num">16</td><td class="num">14</td></tr>
+        </table></div>
+      </div>
+    </div>
+
+    <h3>OSPF neighbours</h3>
+    <div class="table-wrap"><table>
+      <tr><th>Router ID</th><th>State</th><th>Interface</th><th>Address</th><th>Up</th></tr>
+      <tr><td><code>10.255.0.3</code></td><td><span class="badge pass">Full/-</span></td><td><code>eth1</code></td><td><code>10.0.34.1</code></td><td>41m09s</td></tr>
+    </table></div>
+
+    <h3>BGP peers</h3>
+    <div class="table-wrap"><table>
+      <tr><th>Address</th><th>Peer</th><th class="num">AS</th><th>State</th><th>Up</th><th class="num">Received</th><th class="num">Sent</th></tr>
+      <tr><td><code>10.0.14.1</code></td><td>r1</td><td class="num">65001</td><td><span class="badge pass">Established</span></td><td>00:00:17</td><td class="num">3</td><td class="num">3</td></tr>
+      <tr><td><code>10.255.0.3</code></td><td>r3</td><td class="num">65002</td><td><span class="badge pass">Established</span></td><td>00:41:03</td><td class="num">5</td><td class="num">6</td></tr>
+    </table></div>
+
+    <div class="grid">
+      <div>
+        <h3>Verification <span class="badge pass">14/14</span></h3>
+<p class="empty">All checks passed.</p>      </div>
+      <div>
+        <h3>Compliance <span class="badge pass">12/12</span></h3>
+<p class="empty">All rules passed.</p>      </div>
+    </div>
+
+    <h3>Drift from desired state <span class="badge pass">in sync</span></h3>
+<p class="empty">Running config matches the config rendered from <code>desired_state.yml</code>.</p>  </section>
+
+  <footer>Generated by <code>src/report.py</code>. Checks and rules are the same functions <code>make verify</code> and <code>make compliance</code> run.</footer>
+</main>
+</body>
+</html>

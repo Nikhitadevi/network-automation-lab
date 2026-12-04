@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network Lab Report</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --border: #e2e1dc;
+    --pass: #1f7a4d; --pass-bg: #e3f3ea; --fail: #b3261e; --fail-bg: #fbe5e3; --warn: #8a5a00; --warn-bg: #fdf1d8;
+    --accent: #2f5d8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151514; --surface: #1e1e1c; --text: #ecebe6; --muted: #a3a29b; --border: #33332f;
+      --pass: #6fcf97; --pass-bg: #1c3326; --fail: #f28b82; --fail-bg: #3a1f1d; --warn: #f2c46d; --warn-bg: #3a2f18;
+      --accent: #8ab4e0;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151514; --surface: #1e1e1c; --text: #ecebe6; --muted: #a3a29b; --border: #33332f;
+    --pass: #6fcf97; --pass-bg: #1c3326; --fail: #f28b82; --fail-bg: #3a1f1d; --warn: #f2c46d; --warn-bg: #3a2f18;
+    --accent: #8ab4e0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 40px 0 12px; }
+  h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 20px 0 8px; }
+  .meta { color: var(--muted); margin: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 24px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .card .value { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .card .label { color: var(--muted); font-size: 13px; }
+  .card.bad .value { color: var(--fail); }
+  .device { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px 20px 20px; margin-top: 16px; }
+  .device-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; padding-top: 16px; }
+  .device-head h2 { margin: 0; }
+  .device-head .meta { font-size: 14px; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+  .pass { color: var(--pass); background: var(--pass-bg); }
+  .fail { color: var(--fail); background: var(--fail-bg); }
+  .warn { color: var(--warn); background: var(--warn-bg); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  code { font: 13px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .empty { color: var(--muted); font-size: 14px; margin: 4px 0; }
+  ul.issues { margin: 4px 0; padding-left: 18px; font-size: 14px; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Network Lab Report</h1>
+  <p class="meta">Generated {{ generated }} · {{ summary.devices }} routers · collected live over SSH in {{ "%.1f"|format(elapsed) }} s</p>
+
+  <div class="cards">
+    {% set s = summary %}
+    <div class="card{{ ' bad' if s.healthy < s.devices }}"><div class="value">{{ s.healthy }}/{{ s.devices }}</div><div class="label">Routers healthy</div></div>
+    <div class="card{{ ' bad' if s.checks_passed < s.checks_total }}"><div class="value">{{ s.checks_passed }}/{{ s.checks_total }}</div><div class="label">Verification checks</div></div>
+    <div class="card{{ ' bad' if s.rules_passed < s.rules_total }}"><div class="value">{{ s.rules_passed }}/{{ s.rules_total }}</div><div class="label">Compliance rules</div></div>
+    <div class="card{{ ' bad' if s.in_sync < s.reachable }}"><div class="value">{{ s.in_sync }}/{{ s.reachable }}</div><div class="label">In sync with YAML</div></div>
+    <div class="card{{ ' bad' if s.ospf_full < s.ospf_total }}"><div class="value">{{ s.ospf_full }}/{{ s.ospf_total }}</div><div class="label">OSPF adjacencies Full</div></div>
+    <div class="card{{ ' bad' if s.bgp_up < s.bgp_total }}"><div class="value">{{ s.bgp_up }}/{{ s.bgp_total }}</div><div class="label">BGP sessions up</div></div>
+  </div>
+
+  {% for d in devices %}
+  <section class="device" id="{{ d.name }}">
+    <div class="device-head">
+      <h2>{{ d.name }}</h2>
+      {% if d.error %}<span class="badge fail">unreachable</span>{% elif d.healthy %}<span class="badge pass">healthy</span>{% else %}<span class="badge fail">needs attention</span>{% endif %}
+      <p class="meta">{{ d.host }}{% if d.asn %} · AS {{ d.asn }}{% endif %}{% if d.version %} · {{ d.version }}{% endif %}</p>
+    </div>
+
+    {% if d.error %}
+    <p class="empty">{{ d.error }}</p>
+    {% else %}
+    <div class="grid">
+      <div>
+        <h3>Interfaces</h3>
+        <div class="table-wrap"><table>
+          <tr><th>Name</th><th>Status</th><th>IPv4</th><th>Description</th></tr>
+          {% for i in d.interfaces %}
+          <tr><td><code>{{ i.name }}</code></td><td><span class="badge {{ 'pass' if i.status == 'up' else 'fail' }}">{{ i.status }}</span></td><td><code>{{ i.addresses }}</code></td><td>{{ i.description }}</td></tr>
+          {% endfor %}
+        </table></div>
+      </div>
+      <div>
+        <h3>Routes by protocol</h3>
+        <div class="table-wrap"><table>
+          <tr><th>Protocol</th><th class="num">In RIB</th><th class="num">Installed</th></tr>
+          {% for r in d.routes %}
+          <tr><td>{{ r.protocol }}</td><td class="num">{{ r.rib }}</td><td class="num">{{ r.fib }}</td></tr>
+          {% endfor %}
+        </table></div>
+      </div>
+    </div>
+
+    <h3>OSPF neighbours</h3>
+    {% if d.ospf_neighbors %}
+    <div class="table-wrap"><table>
+      <tr><th>Router ID</th><th>State</th><th>Interface</th><th>Address</th><th>Up</th></tr>
+      {% for n in d.ospf_neighbors %}
+      <tr><td><code>{{ n.router_id }}</code></td><td><span class="badge {{ 'pass' if n.state.startswith('Full') else 'fail' }}">{{ n.state }}</span></td><td><code>{{ n.interface }}</code></td><td><code>{{ n.address }}</code></td><td>{{ n.uptime }}</td></tr>
+      {% endfor %}
+    </table></div>
+    {% else %}<p class="empty">None.</p>{% endif %}
+
+    <h3>BGP peers</h3>
+    {% if d.bgp_peers %}
+    <div class="table-wrap"><table>
+      <tr><th>Address</th><th>Peer</th><th class="num">AS</th><th>State</th><th>Up</th><th class="num">Received</th><th class="num">Sent</th></tr>
+      {% for p in d.bgp_peers %}
+      <tr><td><code>{{ p.address }}</code></td><td>{{ p.peer }}</td><td class="num">{{ p.remote_as }}</td><td><span class="badge {{ 'pass' if p.state == 'Established' else 'fail' }}">{{ p.state }}</span></td><td>{{ p.uptime }}</td><td class="num">{{ p.received }}</td><td class="num">{{ p.sent }}</td></tr>
+      {% endfor %}
+    </table></div>
+    {% else %}<p class="empty">No BGP.</p>{% endif %}
+
+    <div class="grid">
+      <div>
+        <h3>Verification <span class="badge {{ 'pass' if d.checks_passed == d.checks|length else 'fail' }}">{{ d.checks_passed }}/{{ d.checks|length }}</span></h3>
+        {% set failed = d.checks|rejectattr('passed')|list %}
+        {% if failed %}
+        <ul class="issues">{% for c in failed %}<li>{{ c.check }}: {{ c.detail }}</li>{% endfor %}</ul>
+        {% else %}<p class="empty">All checks passed.</p>{% endif %}
+      </div>
+      <div>
+        <h3>Compliance <span class="badge {{ 'pass' if d.rules_passed == d.rules|length else 'fail' }}">{{ d.rules_passed }}/{{ d.rules|length }}</span></h3>
+        {% set broken = d.rules|rejectattr('passed')|list %}
+        {% if broken %}
+        <ul class="issues">{% for r in broken %}<li><code>{{ r.rule }}</code>: {{ r.detail }}</li>{% endfor %}</ul>
+        {% else %}<p class="empty">All rules passed.</p>{% endif %}
+      </div>
+    </div>
+
+    <h3>Drift from desired state {% if d.missing or d.extra %}<span class="badge warn">+{{ d.missing|length }} / −{{ d.extra|length }}</span>{% else %}<span class="badge pass">in sync</span>{% endif %}</h3>
+    {% if d.missing or d.extra %}
+    <ul class="issues">
+      {% for line in d.extra %}<li>On device, not in YAML: <code>{{ line }}</code></li>{% endfor %}
+      {% for line in d.missing %}<li>Missing from device: <code>{{ line }}</code></li>{% endfor %}
+    </ul>
+    {% else %}<p class="empty">Running config matches the config rendered from <code>desired_state.yml</code>.</p>{% endif %}
+    {% endif %}
+  </section>
+  {% endfor %}
+
+  <footer>Generated by <code>src/report.py</code>. Checks and rules are the same functions <code>make verify</code> and <code>make compliance</code> run.</footer>
+</main>
+</body>
+</html>
