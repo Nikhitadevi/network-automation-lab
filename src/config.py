@@ -60,6 +60,35 @@ def missing_commands(running: str, candidate: str) -> list[str]:
     return commands
 
 
+def negate(line: str) -> str:
+    """The command that removes a config line."""
+    if line.startswith("no "):
+        return line[3:]
+    if line.startswith("description "):
+        return "no description"  # FRR rejects "no description <text>"
+    return f"no {line}"
+
+
+def removal_commands(running: str, candidate: str) -> list[str]:
+    """Config-mode commands that remove whatever `running` has and `candidate` lacks."""
+    have, want = parse_blocks(running), parse_blocks(candidate)
+    commands: list[str] = []
+    for header, children in have.items():
+        if header.startswith(_STARTUP_ONLY):
+            continue
+        if header in want:
+            extra = [c for c in children if c not in want[header]]
+            if extra:
+                commands += [header, *map(negate, extra), "exit"]
+        elif header.startswith("interface "):
+            # Physical interfaces can't be deleted; clear their config instead.
+            if children:
+                commands += [header, *map(negate, children), "exit"]
+        else:
+            commands.append(negate(header))  # e.g. "no router bgp 65001"
+    return commands
+
+
 def extra_lines(running: str, candidate: str) -> list[str]:
     """Lines in `running` that `candidate` does not have (drift a merge push won't remove)."""
     have, want = parse_blocks(running), parse_blocks(candidate)

@@ -40,6 +40,8 @@ make push                   # configure every router from inventory/desired_stat
 make verify                 # OSPF neighbours Full + expected routes installed
 make backup                 # running configs -> backups/<UTC timestamp>/, committed to git
 make backup-diff            # diff the last two backups
+make compliance             # policy rules (inventory/compliance_rules.yml) + drift from desired state
+make rollback               # remove drift, restore desired state, then verify
 make lab-ping               # ping every link
 make lab-down
 ```
@@ -54,3 +56,4 @@ make lab-down
 | 3. Python pipeline | [docs/step3-python-push.md](docs/step3-python-push.md) |
 | 4. Verification | [docs/step4-verify.md](docs/step4-verify.md) |
 | 5. Backups | [docs/step5-backup.md](docs/step5-backup.md) |
+| 6. Compliance, drift, rollback | [docs/step6-compliance.md](docs/step6-compliance.md) |

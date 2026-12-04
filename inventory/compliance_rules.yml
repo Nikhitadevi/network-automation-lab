@@ -1,0 +1,66 @@
+# Policy every router must meet, independent of its own addressing.
+# Checked by src/compliance.py against `show running-config` (and, for
+# command_output rules, the output of a show command).
+#
+# Rule types:
+#   required                 a top-level config line must match `pattern`
+#   forbidden                no config line (any level) may match `pattern`
+#   block_required           every block whose header matches `block` (and that has a
+#                            child matching `when`, if given) must have a child matching `pattern`
+#   block_forbidden          no matching block may have a child matching `pattern`
+#   interfaces_in_inventory  only interfaces from desired_state.yml (plus lo) may be configured
+#   command_output           output of `command` must contain `contains`
+
+rules:
+  - id: integrated-config
+    description: Integrated vtysh config is enabled
+    type: required
+    pattern: '^service integrated-vtysh-config$'
+
+  - id: ip-forwarding
+    description: IP forwarding is never disabled
+    type: forbidden
+    pattern: '^no ip forwarding$'
+
+  - id: ospf-router-id
+    description: OSPF router-id is set explicitly
+    type: block_required
+    block: '^router ospf$'
+    pattern: '^ospf router-id \d+\.\d+\.\d+\.\d+$'
+
+  - id: core-links-p2p
+    description: Router-to-router links use OSPF point-to-point
+    type: block_required
+    block: '^interface eth\d+$'
+    when: '^description to-r\d+$'
+    pattern: '^ip ospf network point-to-point$'
+
+  - id: host-ports-passive
+    description: Host-facing ports are OSPF passive
+    type: block_required
+    block: '^interface eth\d+$'
+    when: '^description to-h\d+$'
+    pattern: '^ip ospf passive$'
+
+  - id: interfaces-described
+    description: Every configured data interface has a description
+    type: block_required
+    block: '^interface eth\d+$'
+    when: '^ip address '
+    pattern: '^description \S+'
+
+  - id: no-shutdown-links
+    description: No data interface is administratively shut down
+    type: block_forbidden
+    block: '^interface eth\d+$'
+    pattern: '^shutdown$'
+
+  - id: no-unexpected-interfaces
+    description: Only interfaces defined in desired_state.yml are configured
+    type: interfaces_in_inventory
+
+  - id: login-banner
+    description: Login banner carries the legal notice
+    type: command_output
+    command: show motd
+    contains: Authorized access only

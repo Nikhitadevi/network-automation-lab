@@ -71,9 +71,11 @@ class SSHSession:
         if self.conn:
             self.conn.disconnect()
 
-    def send_command(self, command: str) -> str:
+    def send_command(self, command: str, strip_prompt: bool = True) -> str:
+        """Run a show command. Pass strip_prompt=False when output may not end in a
+        newline (e.g. FRR's `show motd`): Netmiko would strip it along with the prompt."""
         log.debug("%s: > %s", self.name, command)
-        return self.conn.send_command(command)
+        return self.conn.send_command(command, strip_prompt=strip_prompt)
 
     def send_config(self, lines: list[str]) -> str:
         log.debug("%s: config lines:\n%s", self.name, "\n".join(lines))
@@ -112,8 +114,8 @@ class DockerSession:
             raise DeviceError(f"{self.name}: vtysh error (exit {result.returncode}): {output.strip()}")
         return output
 
-    def send_command(self, command: str) -> str:
-        return self._vtysh(command)
+    def send_command(self, command: str, strip_prompt: bool = True) -> str:
+        return self._vtysh(command)  # no prompt to strip with docker exec
 
     def send_config(self, lines: list[str]) -> str:
         return self._vtysh("configure terminal", *lines)

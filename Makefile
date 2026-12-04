@@ -7,7 +7,7 @@ PY := .venv/bin/python
 export
 
 .PHONY: help venv lab-image lab-up lab-down lab-inspect lab-ping generate diff push verify \
-	backup backup-list backup-diff
+	backup backup-list backup-diff compliance rollback
 
 help:
 	@echo "venv         create .venv and install requirements"
@@ -23,6 +23,8 @@ help:
 	@echo "backup       save running configs to backups/<timestamp>/ and commit them"
 	@echo "backup-list  list saved backups"
 	@echo "backup-diff  diff the last two backups"
+	@echo "compliance   check policy rules and drift from the desired state"
+	@echo "rollback     remove drift (back to the desired state), then verify"
 
 venv:
 	python3 -m venv .venv
@@ -65,3 +67,10 @@ backup-list:
 
 backup-diff:
 	$(PY) -m src.backup diff
+
+compliance:
+	$(PY) -m src.compliance
+
+rollback:
+	$(PY) -m src.compliance --rollback
+	$(PY) -m src.verify --wait 60
