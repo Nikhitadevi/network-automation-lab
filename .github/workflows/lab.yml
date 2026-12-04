@@ -1,0 +1,66 @@
+name: Lab (manual)
+
+# Brings up the full Containerlab topology on a GitHub runner and runs the
+# whole pipeline against it. Manual only: it takes several minutes.
+on:
+  workflow_dispatch:
+
+jobs:
+  lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Containerlab
+        run: bash -c "$(curl -sL https://get.containerlab.dev)" -- -v 0.83.0
+
+      - name: Generate a throwaway lab password
+        run: |
+          pw="$(openssl rand -hex 16)"
+          echo "::add-mask::$pw"
+          printf 'LAB_USER=automation\nLAB_PASSWORD=%s\n' "$pw" > .env
+
+      - name: Python venv
+        run: make venv
+
+      - name: Deploy the lab (routers boot with hostname only)
+        run: sudo make lab-up
+
+      - name: Push from desired_state.yml, then verify
+        run: make push
+
+      - name: Compliance and drift
+        run: make compliance
+
+      - name: Nothing left to change (idempotency)
+        run: |
+          .venv/bin/python -m src.push --dry-run --replace 2>&1 | tee push2.log
+          ! grep -q would-change push2.log
+
+      - name: Ansible verify
+        run: |
+          .venv/bin/pip install -q -r requirements-dev.txt
+          make ansible-deps
+          make ansible-verify
+
+      - name: Backup (not committed)
+        run: .venv/bin/python -m src.backup run
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-results
+          path: |
+            output/
+            backups/
+            logs/
+
+      - name: Destroy the lab
+        if: always()
+        run: sudo make lab-down

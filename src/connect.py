@@ -48,7 +48,7 @@ class SSHSession:
         self.device = device
         self.conn = None
 
-    def __enter__(self) -> "SSHSession":
+    def __enter__(self) -> SSHSession:
         user, password = credentials()
         host, port = self.device["host"], self.device.get("port", 22)
         log.debug("%s: connecting to %s:%s as %s", self.name, host, port, user)
@@ -95,7 +95,7 @@ class DockerSession:
         self.name = name
         self.container = device.get("container") or f"clab-netauto-{name}"
 
-    def __enter__(self) -> "DockerSession":
+    def __enter__(self) -> DockerSession:
         return self
 
     def __exit__(self, *exc) -> None:

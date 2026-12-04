@@ -26,7 +26,7 @@ import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.common import ROOT, InventoryError, load_desired_state, load_devices, router_networks, setup_logging
 from src.connect import TRANSPORTS, DeviceError, open_session
@@ -275,7 +275,7 @@ def summarize(checks: list[Check], names: list[str]) -> None:
 def save_results(checks: list[Check]) -> None:
     RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_FILE.write_text(json.dumps({
-        "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
         "passed": all(c.passed for c in checks),
         "checks": [asdict(c) for c in checks],
     }, indent=2))

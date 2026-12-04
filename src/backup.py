@@ -19,7 +19,7 @@ import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from src.common import ROOT, InventoryError, load_devices, setup_logging
@@ -45,7 +45,7 @@ def clean_config(output: str) -> str:
         if line.startswith(_BANNER):
             continue
         lines.append(_SECRET.sub(r"\1<redacted>", line.rstrip()))
-    return "\n".join(lines).strip() + "\n"
+    return "\n".join(lines).strip("\n") + "\n"  # trim blank lines only, keep indentation
 
 
 def fetch_config(name: str, device: dict, transport: str) -> tuple[str, str | None, str]:
@@ -86,7 +86,7 @@ def cmd_run(args, devices: dict[str, dict]) -> int:
     with ThreadPoolExecutor(max_workers=len(names)) as pool:
         results = list(pool.map(lambda n: fetch_config(n, devices[n], args.transport), names))
 
-    stamp = datetime.now(timezone.utc).strftime(TIMESTAMP_FORMAT)
+    stamp = datetime.now(UTC).strftime(TIMESTAMP_FORMAT)
     folder = BACKUP_DIR / stamp
     folder.mkdir(parents=True)
     manifest = {"timestamp": stamp, "transport": args.transport, "devices": {}}

@@ -8,7 +8,7 @@ export
 
 .PHONY: help venv lab-image lab-up lab-down lab-inspect lab-ping generate diff push push-replace verify \
 	backup backup-list backup-diff compliance rollback \
-	ansible-deps ansible-provision ansible-check ansible-verify
+	ansible-deps ansible-provision ansible-check ansible-verify test lint
 
 help:
 	@echo "venv         create .venv and install requirements"
@@ -31,10 +31,18 @@ help:
 	@echo "ansible-provision  push + verify with Ansible (same YAML and template)"
 	@echo "ansible-check      Ansible dry run: --check --diff"
 	@echo "ansible-verify     verify with Ansible"
+	@echo "test         unit tests (no lab needed)"
+	@echo "lint         ruff"
 
 venv:
 	python3 -m venv .venv
-	$(PY) -m pip install -q -r requirements.txt
+	$(PY) -m pip install -q -r requirements-dev.txt
+
+test:
+	$(PY) -m pytest
+
+lint:
+	.venv/bin/ruff check .
 
 lab-image:
 	docker build -q -t $(IMAGE) lab/frr-ssh

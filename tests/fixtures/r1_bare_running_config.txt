@@ -1,0 +1,10 @@
+Building configuration...
+
+Current configuration:
+!
+frr version 10.6.2_git
+frr defaults traditional
+hostname r1
+service integrated-vtysh-config
+!
+end

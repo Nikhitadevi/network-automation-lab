@@ -91,7 +91,9 @@ def _apply_as_networks(systems: dict, routers: dict, filename: str) -> None:
                 raise InventoryError(f"{filename}: autonomous_systems.{asn}: '{net}' is not a valid prefix") from None
             if prefix not in attached:
                 # Originated by every router in the AS, so it must exist inside the AS.
-                raise InventoryError(f"{filename}: autonomous_systems.{asn}: {prefix} is not attached to any router in AS {asn}")
+                raise InventoryError(
+                    f"{filename}: autonomous_systems.{asn}: {prefix} is not attached to any router in AS {asn}"
+                )
             networks.append(prefix)
         for router in members:
             router["bgp"]["networks"] = list(networks)

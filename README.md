@@ -41,6 +41,7 @@ Host setup (WSL2 notes in [docs/setup-notes.md](docs/setup-notes.md)):
 bash scripts/setup-wsl.sh
 cp .env.example .env        # then set LAB_PASSWORD
 make venv                   # Python venv + requirements
+make test                   # 76 unit tests on recorded device output (no lab needed)
 make lab-up                 # build router image + deploy (routers boot with hostname only)
 make diff                   # what a push would change
 make push                   # configure every router from inventory/desired_state.yml, then verify
@@ -79,3 +80,4 @@ Ansible collection can't. Full comparison in [docs/step8-ansible.md](docs/step8-
 | 6. Compliance, drift, rollback | [docs/step6-compliance.md](docs/step6-compliance.md) |
 | 7. BGP between two ASes | [docs/step7-bgp.md](docs/step7-bgp.md) |
 | 8. Ansible, compared with Python | [docs/step8-ansible.md](docs/step8-ansible.md) |
+| 9. Unit tests (76) and CI | [docs/step9-tests-ci.md](docs/step9-tests-ci.md) |

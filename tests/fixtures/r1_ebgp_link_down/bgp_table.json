@@ -1,0 +1,14 @@
+{
+ "vrfId": 0,
+ "vrfName": "default",
+ "tableVersion": 21,
+ "routerId": "10.255.0.1",
+ "defaultLocPrf": 100,
+ "localAS": 65001,
+ "routes": { "10.255.0.1/32": [{"valid":true,"bestpath":true,"selectionReason":"First path received","pathFrom":"external","prefix":"10.255.0.1","prefixLen":32,"network":"10.255.0.1/32","version":1,"metric":0,"weight":32768,"peerId":"(unspec)","path":"","origin":"IGP","nexthops":[{"ip":"0.0.0.0","hostname":"r1","afi":"ipv4","used":true}]}]
+,"10.255.0.2/32": [{"valid":true,"bestpath":true,"selectionReason":"First path received","pathFrom":"external","prefix":"10.255.0.2","prefixLen":32,"network":"10.255.0.2/32","version":4,"metric":0,"weight":32768,"peerId":"(unspec)","path":"","origin":"IGP","nexthops":[{"ip":"0.0.0.0","hostname":"r1","afi":"ipv4","used":true}]},{"pathFrom":"internal","prefix":"10.255.0.2","prefixLen":32,"network":"10.255.0.2/32","version":4,"metric":0,"locPrf":100,"weight":0,"peerId":"10.255.0.2","path":"","origin":"IGP","nexthops":[{"ip":"10.255.0.2","hostname":"r2","afi":"ipv4","used":true}]}]
+,"10.255.0.3/32": [{"valid":true,"bestpath":true,"selectionReason":"First path received","pathFrom":"internal","prefix":"10.255.0.3","prefixLen":32,"network":"10.255.0.3/32","version":21,"metric":0,"locPrf":100,"weight":0,"peerId":"10.255.0.2","path":"65002","origin":"IGP","nexthops":[{"ip":"10.255.0.2","hostname":"r2","afi":"ipv4","used":true}]}]
+,"10.255.0.4/32": [{"valid":true,"bestpath":true,"selectionReason":"First path received","pathFrom":"internal","prefix":"10.255.0.4","prefixLen":32,"network":"10.255.0.4/32","version":20,"metric":0,"locPrf":100,"weight":0,"peerId":"10.255.0.2","path":"65002","origin":"IGP","nexthops":[{"ip":"10.255.0.2","hostname":"r2","afi":"ipv4","used":true}]}]
+,"192.168.1.0/24": [{"valid":true,"bestpath":true,"selectionReason":"Weight","pathFrom":"external","prefix":"192.168.1.0","prefixLen":24,"network":"192.168.1.0/24","version":2,"metric":0,"weight":32768,"peerId":"(unspec)","path":"","origin":"IGP","nexthops":[{"ip":"0.0.0.0","hostname":"r1","afi":"ipv4","used":true}]},{"valid":true,"pathFrom":"internal","prefix":"192.168.1.0","prefixLen":24,"network":"192.168.1.0/24","version":2,"metric":0,"locPrf":100,"weight":0,"peerId":"10.255.0.2","path":"","origin":"IGP","nexthops":[{"ip":"10.255.0.2","hostname":"r2","afi":"ipv4","used":true}]}]
+,"192.168.2.0/24": [{"valid":true,"bestpath":true,"selectionReason":"First path received","pathFrom":"internal","prefix":"192.168.2.0","prefixLen":24,"network":"192.168.2.0/24","version":19,"metric":0,"locPrf":100,"weight":0,"peerId":"10.255.0.2","path":"65002","origin":"IGP","nexthops":[{"ip":"10.255.0.2","hostname":"r2","afi":"ipv4","used":true}]}]
+ } , "totalRoutes": 6, "totalPaths": 8 } 
