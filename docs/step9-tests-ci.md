@@ -45,6 +45,16 @@ pushed. `lab.yml` in particular is untested on a GitHub runner (e.g. the
 Containerlab installer's `-v` version flag and running `containerlab` under
 `sudo` there).
 
+**Update, after pushing:** `ci.yml` has passed on every push since the first
+one. `lab.yml` was run manually once
+([run 47397994311](https://github.com/Nikhitadevi/network-automation-lab/actions/runs/47397994311))
+and **every step passed in 96 s**, including the Containerlab install (4 s),
+deploy (14 s), `make push` with verify (27 s), compliance, the idempotency
+check and the Ansible verify (28 s). These steps exit non-zero on any failed
+check, rule or drift, so passing means verify 54/54, all 12 rules on all 4
+routers in sync, and nothing left to change. The uploaded `lab-results` artifact
+(21 KB) needs a GitHub login to download, so its contents weren't read here.
+
 ## Problems hit
 
 - **`clean_config` stripped indentation from the first line.** The

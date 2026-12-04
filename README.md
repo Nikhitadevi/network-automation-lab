@@ -186,6 +186,7 @@ OSPF passive removed on r3, it lists exactly those faults and nothing else.
 | Wrong password / unreachable router / rejected command | Each fails with a one-line reason and exit code 1; other routers still finish |
 | Template vs FRR's own running config | Identical, line for line, on all 4 routers |
 | Python and Ansible renders | Byte-identical on all 4 routers |
+| Full lab on a GitHub Actions runner ([`lab.yml`](.github/workflows/lab.yml)) | Deploy → push + verify → compliance → idempotency → Ansible verify → report, all passing in 96 s ([run](https://github.com/Nikhitadevi/network-automation-lab/actions/runs/47397994311)) |
 
 ## Python vs Ansible
 
@@ -237,8 +238,7 @@ Each one is written up in the step notes under `docs/`.
 - **Scope:** IPv4 only, one OSPF area per AS, a single-host lab. The Ansible
   side relies on Python plugins for data logic. The login banner is managed via
   `vtysh.conf`, outside the YAML.
-- **The manual "Lab" GitHub workflow** (full lab on a CI runner) hasn't run on
-  GitHub yet. The `CI` workflow runs on every push and passes.
+- **The full-lab workflow is manual**, not run on every pull request.
 
 ## What I would add next
 
