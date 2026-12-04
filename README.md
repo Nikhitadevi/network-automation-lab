@@ -38,6 +38,8 @@ make lab-up                 # build router image + deploy (routers boot with hos
 make diff                   # what a push would change
 make push                   # configure every router from inventory/desired_state.yml, then verify
 make verify                 # OSPF neighbours Full + expected routes installed
+make backup                 # running configs -> backups/<UTC timestamp>/, committed to git
+make backup-diff            # diff the last two backups
 make lab-ping               # ping every link
 make lab-down
 ```
@@ -51,3 +53,4 @@ make lab-down
 | 2. OSPF by hand | [docs/step2-ospf.md](docs/step2-ospf.md) |
 | 3. Python pipeline | [docs/step3-python-push.md](docs/step3-python-push.md) |
 | 4. Verification | [docs/step4-verify.md](docs/step4-verify.md) |
+| 5. Backups | [docs/step5-backup.md](docs/step5-backup.md) |

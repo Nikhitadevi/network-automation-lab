@@ -6,7 +6,8 @@ PY := .venv/bin/python
 -include .env
 export
 
-.PHONY: help venv lab-image lab-up lab-down lab-inspect lab-ping generate diff push verify
+.PHONY: help venv lab-image lab-up lab-down lab-inspect lab-ping generate diff push verify \
+	backup backup-list backup-diff
 
 help:
 	@echo "venv         create .venv and install requirements"
@@ -19,6 +20,9 @@ help:
 	@echo "diff         show what a push would change (dry run)"
 	@echo "push         push rendered configs, save, then verify (waits up to 60s)"
 	@echo "verify       check OSPF neighbours and routes against the desired state"
+	@echo "backup       save running configs to backups/<timestamp>/ and commit them"
+	@echo "backup-list  list saved backups"
+	@echo "backup-diff  diff the last two backups"
 
 venv:
 	python3 -m venv .venv
@@ -52,3 +56,12 @@ push:
 
 verify:
 	$(PY) -m src.verify
+
+backup:
+	$(PY) -m src.backup run --commit
+
+backup-list:
+	$(PY) -m src.backup list
+
+backup-diff:
+	$(PY) -m src.backup diff
