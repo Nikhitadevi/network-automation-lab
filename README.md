@@ -33,7 +33,19 @@ Host setup (WSL2 notes in [docs/setup-notes.md](docs/setup-notes.md)):
 ```bash
 bash scripts/setup-wsl.sh
 cp .env.example .env        # then set LAB_PASSWORD
-make lab-up                 # build router image + deploy
+make venv                   # Python venv + requirements
+make lab-up                 # build router image + deploy (routers boot with hostname only)
+make diff                   # what a push would change
+make push                   # configure every router from inventory/desired_state.yml
 make lab-ping               # ping every link
 make lab-down
 ```
+
+## Progress
+
+| Step | Notes |
+|---|---|
+| 0. Host setup | [docs/setup-notes.md](docs/setup-notes.md) |
+| 1. Lab topology | this README |
+| 2. OSPF by hand | [docs/step2-ospf.md](docs/step2-ospf.md) |
+| 3. Python pipeline | [docs/step3-python-push.md](docs/step3-python-push.md) |

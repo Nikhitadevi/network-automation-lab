@@ -1,0 +1,20 @@
+# How to reach each device. Credentials are NOT stored here: they come from
+# LAB_USER / LAB_PASSWORD in the environment (or the gitignored .env file).
+defaults:
+  device_type: cisco_ios   # Netmiko driver; FRR's vtysh is IOS-like (tested in step 3)
+  port: 22
+  conn_timeout: 10
+
+devices:
+  r1:
+    host: 172.20.20.11
+    container: clab-netauto-r1   # used by the docker-exec fallback transport
+  r2:
+    host: 172.20.20.12
+    container: clab-netauto-r2
+  r3:
+    host: 172.20.20.13
+    container: clab-netauto-r3
+  r4:
+    host: 172.20.20.14
+    container: clab-netauto-r4

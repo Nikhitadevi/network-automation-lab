@@ -1,0 +1,29 @@
+{#- Full FRR config for one router. Section order matches FRR's own
+    "show running-config" so rendered and running configs diff cleanly. -#}
+frr defaults traditional
+hostname {{ name }}
+service integrated-vtysh-config
+!
+{% for ifname, intf in interfaces | dictsort %}
+{% set mode = intf.get("ospf") %}
+interface {{ ifname }}
+{% if intf.get("description") %}
+ description {{ intf.description }}
+{% endif %}
+ ip address {{ intf.ip }}
+{% if mode %}
+ ip ospf area {{ ospf.area }}
+{% endif %}
+{% if mode == "p2p" %}
+ ip ospf network point-to-point
+{% elif mode == "passive" %}
+ ip ospf passive
+{% endif %}
+exit
+!
+{% endfor %}
+router ospf
+ ospf router-id {{ router_id }}
+exit
+!
+end

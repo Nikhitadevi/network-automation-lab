@@ -8,6 +8,6 @@ RUN apk add --no-cache openssh-server \
     && adduser -D -s /usr/bin/vtysh -G frrvty automation
 
 COPY sshd_lab.conf /etc/ssh/sshd_config.d/lab.conf
-COPY lab-start.sh /usr/lib/frr/lab-start
+COPY --chmod=755 lab-start.sh /usr/lib/frr/lab-start
 
 CMD ["/usr/lib/frr/lab-start"]

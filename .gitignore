@@ -16,3 +16,6 @@ lab/.*.clab.yml.bak
 
 # Generated output
 output/
+
+# Logs
+logs/

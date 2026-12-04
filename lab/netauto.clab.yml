@@ -30,22 +30,22 @@ topology:
       group: router
       mgmt-ipv4: 172.20.20.11
       binds:
-        - configs/r1/frr.conf:/etc/frr/frr.conf
+        - configs/r1/frr.conf:/etc/frr/startup.conf:ro
     r2:
       group: router
       mgmt-ipv4: 172.20.20.12
       binds:
-        - configs/r2/frr.conf:/etc/frr/frr.conf
+        - configs/r2/frr.conf:/etc/frr/startup.conf:ro
     r3:
       group: router
       mgmt-ipv4: 172.20.20.13
       binds:
-        - configs/r3/frr.conf:/etc/frr/frr.conf
+        - configs/r3/frr.conf:/etc/frr/startup.conf:ro
     r4:
       group: router
       mgmt-ipv4: 172.20.20.14
       binds:
-        - configs/r4/frr.conf:/etc/frr/frr.conf
+        - configs/r4/frr.conf:/etc/frr/startup.conf:ro
 
     h1:
       group: host

@@ -1,7 +1,9 @@
 # Step 2: OSPF configured by hand
 
-All four routers in OSPF area 0, configured interactively with vtysh, then saved
-to `lab/configs/rX/frr.conf`. All output below was captured from the lab.
+All four routers in OSPF area 0, configured interactively with vtysh, then saved.
+The captured configs now live in `lab/manual-ospf/rX.conf` (moved in step 3,
+where they became the reference the Python pipeline must reproduce). All
+output below was captured from the lab.
 
 ## Design
 
@@ -84,5 +86,10 @@ FRR skips the backup copy and writes in place. But FRR also changes the file to
 its own user (uid 101) with mode 600, so on the host it was owned by `dhcpcd`
 and git could not read it.
 
-Fix: `make lab-save` runs `write memory` and then, inside each container,
-gives the file back to the host user with mode 644.
+First fix: a `make lab-save` target that ran `write memory` and then, inside
+each container, gave the file back to the host user.
+
+Replaced in step 3: once Python saved over SSH, it couldn't fix ownership.
+Now the repo file is mounted read-only at `/etc/frr/startup.conf` and copied
+to the container's own `frr.conf` at start, so `write memory` never touches
+the repo. Saving configs into git is done by the backup step instead.

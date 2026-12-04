@@ -1,23 +1,27 @@
 TOPO := lab/netauto.clab.yml
 IMAGE := netauto/frr-ssh:10.6.2
+PY := .venv/bin/python
 
 # LAB_USER / LAB_PASSWORD live in .env (gitignored); see .env.example
 -include .env
 export
 
-ROUTERS := r1 r2 r3 r4
-HOST_UID := $(shell id -u)
-HOST_GID := $(shell id -g)
-
-.PHONY: help lab-image lab-up lab-down lab-inspect lab-ping lab-save
+.PHONY: help venv lab-image lab-up lab-down lab-inspect lab-ping generate diff push
 
 help:
+	@echo "venv         create .venv and install requirements"
 	@echo "lab-image    build the FRR+SSH router image"
 	@echo "lab-up       build image and deploy the containerlab topology"
 	@echo "lab-down     destroy the lab"
 	@echo "lab-inspect  list lab nodes and management IPs"
 	@echo "lab-ping     ping every link from inside the lab"
-	@echo "lab-save     write memory on every router into lab/configs/"
+	@echo "generate     render configs from inventory/ into output/configs/"
+	@echo "diff         show what a push would change (dry run)"
+	@echo "push         push rendered configs to the routers and save"
+
+venv:
+	python3 -m venv .venv
+	$(PY) -m pip install -q -r requirements.txt
 
 lab-image:
 	docker build -q -t $(IMAGE) lab/frr-ssh
@@ -35,11 +39,11 @@ lab-inspect:
 lab-ping:
 	bash lab/scripts/ping-links.sh
 
-# FRR saves frr.conf as its own user with mode 600; hand the bind-mounted
-# file back to the host user so it stays readable and committable.
-lab-save:
-	@for r in $(ROUTERS); do \
-		docker exec clab-netauto-$$r vtysh -c 'write memory' >/dev/null 2>&1; \
-		docker exec clab-netauto-$$r sh -c 'chown $(HOST_UID):$(HOST_GID) /etc/frr/frr.conf && chmod 644 /etc/frr/frr.conf'; \
-		echo "saved lab/configs/$$r/frr.conf"; \
-	done
+generate:
+	$(PY) -m src.generate
+
+diff:
+	$(PY) -m src.push --dry-run
+
+push:
+	$(PY) -m src.push
