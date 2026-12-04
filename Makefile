@@ -6,7 +6,7 @@ PY := .venv/bin/python
 -include .env
 export
 
-.PHONY: help venv lab-image lab-up lab-down lab-inspect lab-ping generate diff push
+.PHONY: help venv lab-image lab-up lab-down lab-inspect lab-ping generate diff push verify
 
 help:
 	@echo "venv         create .venv and install requirements"
@@ -17,7 +17,8 @@ help:
 	@echo "lab-ping     ping every link from inside the lab"
 	@echo "generate     render configs from inventory/ into output/configs/"
 	@echo "diff         show what a push would change (dry run)"
-	@echo "push         push rendered configs to the routers and save"
+	@echo "push         push rendered configs, save, then verify (waits up to 60s)"
+	@echo "verify       check OSPF neighbours and routes against the desired state"
 
 venv:
 	python3 -m venv .venv
@@ -47,3 +48,7 @@ diff:
 
 push:
 	$(PY) -m src.push
+	$(PY) -m src.verify --wait 60
+
+verify:
+	$(PY) -m src.verify

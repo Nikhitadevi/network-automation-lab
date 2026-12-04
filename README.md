@@ -36,7 +36,8 @@ cp .env.example .env        # then set LAB_PASSWORD
 make venv                   # Python venv + requirements
 make lab-up                 # build router image + deploy (routers boot with hostname only)
 make diff                   # what a push would change
-make push                   # configure every router from inventory/desired_state.yml
+make push                   # configure every router from inventory/desired_state.yml, then verify
+make verify                 # OSPF neighbours Full + expected routes installed
 make lab-ping               # ping every link
 make lab-down
 ```
@@ -49,3 +50,4 @@ make lab-down
 | 1. Lab topology | this README |
 | 2. OSPF by hand | [docs/step2-ospf.md](docs/step2-ospf.md) |
 | 3. Python pipeline | [docs/step3-python-push.md](docs/step3-python-push.md) |
+| 4. Verification | [docs/step4-verify.md](docs/step4-verify.md) |
